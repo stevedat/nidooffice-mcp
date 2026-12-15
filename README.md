@@ -1,5 +1,6 @@
 # NidoOffice MCP Server
 
+[![Glama MCP Server Score](https://glama.ai/mcp/servers/stevedat/nidooffice-mcp/badges/score.svg)](https://glama.ai/mcp/servers/stevedat/nidooffice-mcp)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981.svg)](LICENSE)
 [![Node >= 20](https://img.shields.io/badge/Node-%3E%3D20-38bdf8.svg)](package.json)
 [![MCP SDK](https://img.shields.io/badge/MCP-Model%20Context%20Protocol-6366f1.svg)](https://modelcontextprotocol.io)
@@ -169,3 +170,9 @@ A reusable Agent Skill is bundled at [`skills/nidooffice/SKILL.md`](skills/nidoo
 - **Documentation:** https://office.nido-holdings.com/ai-mcp
 - **Optional NidoOffice Desktop/CLI Releases:** https://github.com/stevedat/nidooffice-releases
 - **Issues:** https://github.com/stevedat/nidooffice-mcp/issues
+
+## Glama MCP Directory
+
+Browse all 33 tool schemas, check quality scores, or test online with [MCP Inspector](https://glama.ai/mcp/inspector) via our [Glama MCP listing](https://glama.ai/mcp/servers/stevedat/nidooffice-mcp):
+
+[![NidoOffice MCP server](https://glama.ai/mcp/servers/stevedat/nidooffice-mcp/badges/card.svg)](https://glama.ai/mcp/servers/stevedat/nidooffice-mcp)
