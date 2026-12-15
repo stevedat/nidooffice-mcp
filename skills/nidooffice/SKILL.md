@@ -1,8 +1,8 @@
 ---
 name: nidooffice
-description: "Create, read, audit, convert and edit local DOCX, XLSX, PPTX and PDF files via NidoOffice CLI and MCP without cloud uploads."
+description: "Create, read, audit, mail-merge, convert and edit local DOCX, XLSX, PPTX and PDF files via the NidoOffice MCP server without cloud uploads."
 category: productivity
-risk: critical
+risk: medium
 source: self
 source_type: self
 date_added: "2026-12-15"
@@ -10,95 +10,43 @@ author: stevedat
 tags: [office, docx, xlsx, pptx, pdf, mcp, local-first, spreadsheets, presentations]
 ---
 
-# NidoOffice Local Document Automation
+# NidoOffice MCP Local Document Automation
 
 ## Overview
 
-NidoOffice provides a local-first headless CLI (`nidooffice`) and a 33-tool Model Context Protocol (MCP) server (`nidooffice mcp`) for creating, inspecting, converting, auditing, rendering and applying byte-preserving structured edits to `.docx`, `.xlsx`, `.pptx`, `.pdf`, `.md`, `.html` and `.csv` files directly on disk.
+`nidooffice-mcp` is an open-source (MIT) Model Context Protocol (MCP) server providing **33 document tools**, **5 `nidooffice://guide/*` resources**, and **3 workflow prompts** for `.docx`, `.xlsx`, `.pptx`, `.pdf`, `.md`, `.html`, and `.csv` files.
 
-Unlike cloud-only document APIs or naive XML re-serializers that break existing Microsoft Office formatting, NidoOffice operates locally with its own document engines, a native Rust spreadsheet calculator (`xlsx-sidecar`), PDF rendering/compression, and a slide geometry layout auditor.
+Core OOXML creation, reading, auditing, mail-merge, staged deck building, and text/OOXML conversion run directly inside the Node.js MCP server with zero external dependencies. When the optional local `nidooffice` CLI is installed, the server automatically unlocks byte-preserving OOXML edit batches (`docs_apply`, `sheet_apply`, `slides_apply`), Rust spreadsheet evaluation, PDFium tools, Chromium PNG/PDF rendering, and desktop editor bridging.
 
 ## When to Use
 
-- Use when the user asks to create, read, convert, merge, audit, render or structurally edit real `.docx`, `.xlsx`, `.pptx` or `.pdf` files locally.
-- Use when preserving untouched tables, headers, footers, styles, formulas or slide masters during round-trip Microsoft Office edits matters.
-- Use a plain text editor instead when working only on source code or simple Markdown files that do not require Office conversion or layout rendering.
+- Use when creating, reading, auditing, mail-merging, converting, or editing `.docx`, `.xlsx`, `.pptx`, or `.pdf` files locally.
+- Use `nidooffice://guide/*` resources or `guide` before composing `docs_apply`, `sheet_apply`, `slides_apply`, or `deck_*` payloads.
+- Call `capabilities` first when planning PDF rendering, visual PNG verification, or opt-in cloud helpers (`search`, `image`, `media`).
 
-## Prerequisites
+## Recommended Workflow
 
-- **NidoOffice** installed locally (free Standard Edition for macOS, Windows and Linux from [nidooffice-releases](https://github.com/stevedat/nidooffice-releases/releases/latest)).
-- Verify CLI availability with `nidooffice --version` (or register the MCP server with `nidooffice mcp install <agent|all>`).
-- **Network / offline behaviour:** All document read, edit, convert, merge, audit, render and PDF tools run 100% locally with no account or network access. Only the optional `search`, `image` and `media` commands/tools contact an external provider configured by the user.
+### 1. Inspect before modifying
 
-## How It Works
+Read document metadata and structure first (`info`, `docs_read`, `sheet_read`, `slides_read`, `pdf_read`).
 
-### 1. Inspect before editing
+### 2. Follow structured authoring & editing loops
 
-Read document metadata or structure first (`info`, `docs_read`, `sheet_read`, `slides_read`, `pdf_read`) rather than overwriting a file blindly. When using the CLI directly, always pass `--json` for machine-readable output.
+- **Word (`.docx`)**: `create_docx` for new files from Markdown/HTML; `docs_read` -> `docs_apply` (with `dry_run: true` first) -> `docs_check`.
+- **Excel (`.xlsx`)**: `create_xlsx` for new workbooks with formulas; `sheet_read` -> `sheet_apply` -> `sheet_check`.
+- **PowerPoint (`.pptx`)**: `create_pptx` for concise decks; or staged `deck_start` -> `deck_page` (in outline order) -> `deck_build` -> `slides_audit` + `slides_render` -> `deck_replace`.
+- **Templates**: `info` -> `merge` (`strict: true`) -> verify with `*_read`.
 
-### 2. Fetch the op schema and apply atomic batches
+### 3. Security & Sandboxing
 
-Before writing edit operations, consult `guide` (`docs`, `sheets`, or `slides`) or read the `nidooffice://guide/<domain>` MCP resource. Apply structured edits with `docs_apply`, `sheet_apply` or `slides_apply` (atomic by default; use `--dry-run` when validating risky edits).
+Set `NIDOOFFICE_ALLOWED_ROOTS` to restrict file access to approved project directories. Only the optional `search`, `image`, and `media` tools transmit data off-device.
 
-For multi-slide presentations, follow the staged pipeline:
-1. `deck_start` (outline + style sheet)
-2. `deck_page` (one checked slide spec per page)
-3. `deck_build` (compile `.pptx`)
-4. `slides_audit` + `slides_render` (inspect geometry issues and visual PNGs)
-5. `deck_replace` / `slides_replace` (fix any overflowing or misaligned slide)
-
-### 3. Verify output visually and structurally
-
-Run the matching consistency checker (`docs_check`, `sheet_check`, `slides_audit`) and render PNG previews (`render` or `slides_render`) to verify layout before reporting completion.
-
-## Examples
-
-Illustrative CLI & MCP workflow for inspecting an Excel workbook, checking formula integrity, and exporting a PDF:
+## MCP Registration
 
 ```bash
-# Check CLI availability and inspect workbook structure
-nidooffice info ./quarterly-report.xlsx --json
-nidooffice sheet read ./quarterly-report.xlsx --sheet Summary --range A1:F20 --json
+# Claude Code (stdio)
+claude mcp add --transport stdio nidooffice -- npx -y github:stevedat/nidooffice-mcp
 
-# Check for formula errors, broken references, or ### column overflow
-nidooffice sheet check ./quarterly-report.xlsx --json
-
-# Export and visually render pages for verification
-nidooffice convert ./quarterly-report.xlsx --to pdf --out ./quarterly-report.pdf --json
-nidooffice render ./quarterly-report.pdf --out ./preview-pngs --scale 2 --json
+# Streamable HTTP
+npx -y github:stevedat/nidooffice-mcp --http 3845 --host 127.0.0.1 --token your-secret-token
 ```
-
-Registering the 33-tool MCP server in Claude Code or Cursor:
-
-```bash
-# One-command automatic registration
-nidooffice mcp install claude-code
-nidooffice mcp install cursor
-
-# Or manual Claude Code stdio registration
-claude mcp add --transport stdio nidooffice -- nidooffice mcp
-```
-
-```text
-User request: Update Q4 revenue figures in quarterly-report.xlsx without breaking charts or formulas, verify there are no formula errors, and render a preview.
-Inputs: ./quarterly-report.xlsx and the updated Q4 numbers.
-Expected result (illustrative): Updated workbook written cleanly via sheet_apply, zero errors reported by sheet_check, and rendered PNG previews confirming clean layout.
-```
-
-## Limitations
-
-- Requires the NidoOffice desktop application (proprietary freeware Standard Edition) to be installed on the machine; this skill does not bundle the NidoOffice binary.
-- A file currently open in a NidoOffice GUI tab is protected from overwriting unless `force` is explicitly set.
-- `open` and `selection` MCP tools are available on `stdio` transport only (not remote Streamable HTTP).
-- `pdf_read` reads text layers only; scanned image-only PDFs require OCR conversion (`convert --to docx`).
-
-## Safety and side effects
-
-- **Risk level (`critical`):** Apply, create, convert, merge and compress tools write or modify local files on the user's filesystem. Always confirm destructive overwrites (`--force`) and prefer writing to a new `--out` path when the user wants to keep the original untouched.
-- **Data residency:** Local document tools process files strictly on-device. Do not invoke `search`, `image` or `media` on confidential documents unless the user explicitly requested external provider processing.
-
-## Sources and related skills
-
-- Official website & MCP documentation: https://office.nido-holdings.com/ai-mcp
-- MCP launcher & tool reference repository (MIT): https://github.com/stevedat/nidooffice-mcp
-- Official desktop releases (macOS, Windows, Linux): https://github.com/stevedat/nidooffice-releases

@@ -1,50 +1,57 @@
-# NidoOffice MCP Server & Agent Skill
+# NidoOffice MCP Server
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981.svg)](LICENSE)
-[![NidoOffice Releases](https://img.shields.io/github/v/release/stevedat/nidooffice-releases?label=NidoOffice&color=38bdf8)](https://github.com/stevedat/nidooffice-releases/releases/latest)
+[![Node >= 20](https://img.shields.io/badge/Node-%3E%3D20-38bdf8.svg)](package.json)
+[![MCP SDK](https://img.shields.io/badge/MCP-Model%20Context%20Protocol-6366f1.svg)](https://modelcontextprotocol.io)
 
-Open-source (MIT) Model Context Protocol (**MCP**) launcher, client configuration guide, and **Agent Skill** for **[NidoOffice](https://office.nido-holdings.com)** — giving AI coding agents (**Claude Code, Cursor, Codex, Claude Desktop, Windsurf, Gemini CLI, Copilot CLI, OpenCode, Antigravity, Kiro**) **33 local-first document tools** for **`.docx`, `.xlsx`, `.pptx`, `.pdf`, `.md`, `.html` and `.csv`**.
+Open-source (**MIT**) TypeScript **Model Context Protocol (MCP) server** for local-first Office document automation across **`.docx`, `.xlsx`, `.pptx`, `.pdf`, `.md`, `.html`, and `.csv`**.
 
-> **Note on licensing:** This repository (`bin/nidooffice-mcp.mjs`, configs, documentation and `skills/nidooffice/SKILL.md`) is licensed under the **MIT License**. It connects to the locally installed **NidoOffice** desktop application, whose **Standard Edition** is free proprietary software for personal, educational and commercial use (macOS, Windows, Linux — [downloads](https://github.com/stevedat/nidooffice-releases/releases/latest)).
+Built directly on `@modelcontextprotocol/sdk`, `zod`, and `jszip`, this repository contains the complete MCP server implementation: **33 tools**, **5 MCP guide resources (`nidooffice://guide/*`)**, **3 workflow prompts**, **stdio** and **Streamable HTTP** transports, per-session file transfer endpoints, path-boundary sandboxing, and SSRF protection.
 
 ---
 
-## Why NidoOffice MCP?
+## Architecture: Dual-Engine Execution
 
-- **100% Local-First & Private:** All document read, edit, convert, merge, render, audit and PDF tools run directly on your machine with no account and no cloud document upload.
-- **Byte-Preserving OOXML Round-Trip:** Edits existing Word (`.docx`), Excel (`.xlsx`) and PowerPoint (`.pptx`) files via structured atomic op batches without destroying untouched tables, styles, headers, footers or charts.
-- **Native Rust Spreadsheet Engine:** High-speed formula evaluation and `sheet_check` consistency audits (`xlsx-sidecar`).
-- **Visual Verification Loop:** Agents can render any DOCX/XLSX/PPTX/PDF page to PNG (`render`, `slides_render`) and run automated PowerPoint geometry checks (`slides_audit` for text overflow, overlap, off-slide boxes, distorted images).
-- **Dual Transport:** Runs over **`stdio`** (local agents) or **Streamable HTTP** (`nidooffice mcp --http <port> [--token <secret>]`).
+All MCP protocol handling, schema validation, staged deck orchestration, and security guards live directly inside `src/` in this repository:
+
+| Engine Mode | How It Works | Included Capabilities |
+| :--- | :--- | :--- |
+| **Built-in Standalone Engine** *(Zero external dependencies — works in pure Node.js & Docker)* | Pure TypeScript OOXML/ZIP & text engine (`src/engine/standalone.ts`, `src/engine/ooxml.ts`) powered by `jszip`. | **20 tools out of the box:** `info`, `create_docx`, `docs_read`, `docs_check`, `create_xlsx`, `sheet_read`, `sheet_check`, `create_pptx`, `slides_read`, `slides_audit`, `slides_check`, `slides_replace`, `deck_start`, `deck_page`, `deck_build`, `deck_replace`, `merge`, `convert` (CSV/XLSX/DOCX/PPTX/MD/HTML), `guide`, `capabilities`, plus all 5 `nidooffice://guide/*` resources and 3 prompts. |
+| **Optional Local NidoOffice CLI Engine** *(Automatic when installed)* | Auto-discovers the local `nidooffice` CLI (`NIDOOFFICE_CLI`, `~/.nidooffice/launcher`, OS install paths, or `PATH`) and invokes individual document commands (`nidooffice <cmd> --json`). | Unlocks all **33 tools** with full native fidelity: byte-preserving OOXML round-trip edit batches (`docs_apply`, `sheet_apply`, `slides_apply`), Rust spreadsheet formula engine, PDFium extraction & compression (`pdf_read`, `pdf_compress`), Chromium visual PNG rendering & PDF printing (`render`, `slides_render`, `create_pdf`), legacy format conversion, desktop editor bridge (`open`, `selection`), and opt-in cloud helpers (`search`, `image`, `media`). |
+
+Control engine selection at any time with `--engine auto` (default), `--engine standalone`, or `--engine cli` (or `NIDOOFFICE_ENGINE`).
 
 ---
 
 ## Quick Start
 
-### 1. Install NidoOffice (Free Standard Edition)
-
-- **macOS (Homebrew):** `brew install --cask stevedat/tap/nidooffice`
-- **macOS / Windows / Linux (`.dmg`, `.exe`, `.deb`, `.AppImage`):** [Latest Release](https://github.com/stevedat/nidooffice-releases/releases/latest)
-
-### 2. Register MCP Server in 1 Command
-
-NidoOffice includes a built-in installer for 10 coding agents (`claude-code`, `codex`, `cursor`, `gemini-cli`, `copilot-cli`, `opencode`, `windsurf`, `dsh`, `antigravity`, `kiro`):
+### Run with `npx` (stdio)
 
 ```bash
-nidooffice mcp install all
-# or pick a specific client:
-nidooffice mcp install claude-code
-nidooffice mcp install cursor
+npx -y github:stevedat/nidooffice-mcp
 ```
 
-### 3. Manual Client Configs
+### Run with Docker
 
-**Claude Code:**
 ```bash
-claude mcp add --transport stdio nidooffice -- nidooffice mcp
+docker build -t nidooffice-mcp .
+docker run -i --rm -v "$(pwd):/workspace" -e NIDOOFFICE_ALLOWED_ROOTS=/workspace nidooffice-mcp
 ```
 
-**Claude Desktop / Cursor / Windsurf (`mcpServers` JSON):**
+### Build from Source
+
+```bash
+git clone https://github.com/stevedat/nidooffice-mcp.git
+cd nidooffice-mcp
+npm install
+npm run build
+node dist/cli.js --help
+```
+
+### Client Configuration (`mcpServers` JSON)
+
+Compatible with **Claude Desktop, Claude Code, Cursor, Windsurf, Codex, Gemini CLI, Antigravity, Kiro**, and any standard MCP client:
+
 ```json
 {
   "mcpServers": {
@@ -56,43 +63,109 @@ claude mcp add --transport stdio nidooffice -- nidooffice mcp
 }
 ```
 
-*(If `nidooffice` is already on your `PATH`, you can also invoke `"command": "nidooffice", "args": ["mcp"]` directly with zero Node wrapper overhead.)*
-
-**Streamable HTTP mode:**
+**Claude Code CLI:**
 ```bash
-nidooffice mcp --http 3845 --host 127.0.0.1 --token your-secret-token
+claude mcp add --transport stdio nidooffice -- npx -y github:stevedat/nidooffice-mcp
 ```
 
+**Streamable HTTP Mode (Remote Clients & Containers):**
+```bash
+node dist/cli.js --http 3845 --host 127.0.0.1 --token your-secret-token
+```
+
+HTTP endpoints:
+- `POST / GET / DELETE /mcp` — MCP Streamable HTTP transport (per-session scratch isolation)
+- `PUT /files/<filename>` or `POST /files?name=<filename>` — Upload input files and receive a session-scoped URL
+- `GET /files/<id>/<filename>` — Download generated output documents
+- `GET /health` — Server health and active session count
+
+### Optional: Unlock Full Native Engine (Free Standard Edition)
+
+Install the optional local **NidoOffice** CLI/desktop engine for macOS, Windows, or Linux to enable Chromium visual rendering, PDFium tools, Rust formula evaluation, and byte-preserving `*_apply` batches:
+
+- **macOS (Homebrew):** `brew install --cask stevedat/tap/nidooffice`
+- **macOS / Windows / Linux (`.dmg`, `.exe`, `.deb`, `.AppImage`):** [Latest Releases](https://github.com/stevedat/nidooffice-releases/releases/latest)
+
 ---
 
-## Included 33 MCP Tools
+## MCP Tools (33)
 
-| Domain | Tools | Capabilities |
-| :--- | :--- | :--- |
-| **General & Convert** | `info`, `convert`, `merge`, `render`, `guide`, `capabilities` | Document structure summary, cross-format conversion (`pdf/docx/xlsx/pptx/md/html/csv`), `{{key}}` template mail-merge, PNG page rendering, typed op schemas. |
-| **Word (`.docx`)** | `create_docx`, `docs_read`, `docs_apply`, `docs_check` | Create from Markdown/HTML, inspect blocks/comments/revisions/styles, atomic tracked-change edits, audit broken references/stale TOCs/empty headings. |
-| **Excel (`.xlsx`)** | `create_xlsx`, `sheet_read`, `sheet_apply`, `sheet_check` | Create workbooks with formulas, read ranges/charts/filters/merges, write cells & workbook DSL ops, audit formula errors & `###` column overflow. |
-| **PowerPoint (`.pptx`)** | `create_pptx`, `slides_read`, `slides_apply`, `slides_audit`, `slides_render`, `slides_check`, `slides_replace`, `deck_start`, `deck_page`, `deck_build`, `deck_replace` | One-shot or staged deck pipeline (outline → per-page spec → build → geometry audit → visual PNG render → single-slide fix). |
-| **PDF** | `create_pdf`, `pdf_read`, `pdf_compress` | Print Office/Markdown/HTML to PDF, page-by-page text layer extraction, local PDF image downsampling & target-MB compression. |
-| **Desktop Editor Bridge** | `open`, `selection` | Open a file in NidoOffice at a specific slide/element/block/range/page; inspect the user's active GUI selection (`stdio` only). |
-| **Optional Cloud Helpers** | `search`, `image`, `media` | Opt-in web/image search, image generation and media understanding through the user's configured provider (only these 3 tools send data off-device). |
+| Domain | Tool | Standalone | With NidoOffice CLI | Description |
+| :--- | :--- | :---: | :---: | :--- |
+| **General** | `info` | ✅ | ✅ | Document metadata, sheet/slide/block/word counts, PDF page count |
+| **General** | `convert` | ✅ *(text/OOXML)* | ✅ *(+PDF/legacy)* | Cross-format conversion (`docx`, `xlsx`, `pptx`, `pdf`, `md`, `html`, `csv`) |
+| **General** | `merge` | ✅ | ✅ | Fill `{{key}}` placeholders in `.docx`, `.pptx`, or `.xlsx` templates |
+| **General** | `guide` | ✅ | ✅ | Structured editing op references and deck design/spec guides |
+| **General** | `capabilities` | ✅ | ✅ | Runtime engine status, standalone tools, and CLI/provider detection |
+| **General** | `render` | — | ✅ | Render pages of any document to PNG and attach preview images |
+| **Word** | `create_docx` | ✅ | ✅ | Build `.docx` from Markdown, HTML, or `.md`/`.html` files |
+| **Word** | `docs_read` | ✅ | ✅ | Inspect 0-based blocks (headings, paragraphs, lists, tables, comments, properties) |
+| **Word** | `docs_check` | ✅ | ✅ | Audit empty headings, missing images, stale TOCs, and broken references |
+| **Word** | `docs_apply` | — | ✅ | Atomic structured edit ops with optional tracked changes and `dry_run` |
+| **Excel** | `create_xlsx` | ✅ | ✅ | Build `.xlsx` from 2-D arrays, multi-sheet objects, `.csv`, or `.json` |
+| **Excel** | `sheet_read` | ✅ | ✅ | Read cells, formulas, ranges, sheet stats, and filtered cell kinds |
+| **Excel** | `sheet_check` | ✅ | ✅ | Audit formula errors (`#REF!`, `#DIV/0!`, `#NAME?`, etc.) and broken references |
+| **Excel** | `sheet_apply` | — | ✅ | Patch cells or run workbook DSL ops (charts, styles, filters, tables) |
+| **PowerPoint** | `create_pptx` | ✅ *(spec/dir)* | ✅ *(+ops/render)* | Build `.pptx` from deck spec JSON, spec directory, or slide ops |
+| **PowerPoint** | `slides_read` | ✅ | ✅ | Inspect slides (`s_n`), elements (`e_*`), text, notes, and EMU/px/pt geometry |
+| **PowerPoint** | `slides_audit` | ✅ | ✅ | Geometry audit for out-of-bounds elements, overlaps, and layout defects |
+| **PowerPoint** | `slides_check` | ✅ | ✅ | Validate `outline.json` and one-page specs against `style.md` hex palette |
+| **PowerPoint** | `slides_replace` | ✅ | ✅ | Rebuild a single 0-based slide from a page spec while preserving other slides |
+| **PowerPoint** | `deck_start` | ✅ | ✅ | Stage 1: write & validate `style.md` + `outline.json` |
+| **PowerPoint** | `deck_page` | ✅ | ✅ | Stage 2: validate & commit one slide spec at a time in outline order |
+| **PowerPoint** | `deck_build` | ✅ | ✅ | Stage 3: compile validated deck folder into `.pptx` |
+| **PowerPoint** | `deck_replace` | ✅ | ✅ | Fix round: rewrite, validate, and rebuild one slide in a built deck |
+| **PowerPoint** | `slides_apply` | — | ✅ | Atomic slide edit ops (`setText`, `addElement`, `addPicture`, `setTransform`, etc.) |
+| **PowerPoint** | `slides_render` | — | ✅ | Render `.pptx` slides to PNG images and attach previews in tool output |
+| **PDF** | `create_pdf` | — | ✅ | Print Office, Markdown, or HTML documents to PDF |
+| **PDF** | `pdf_read` | — | ✅ | Extract page-by-page PDF text layer and metadata via PDFium |
+| **PDF** | `pdf_compress` | — | ✅ | Compress PDF images and streams to a target MB or quality level |
+| **Desktop** | `open` *(stdio)* | — | ✅ | Open a document in NidoOffice at a specific slide, block, range, or page |
+| **Desktop** | `selection` *(stdio)* | — | ✅ | Read the user's active editor selection in an open NidoOffice tab |
+| **Cloud** | `search` | — | ✅ *(opt-in)* | Optional web/image search via user-configured provider |
+| **Cloud** | `image` | — | ✅ *(opt-in)* | Optional AI image generation/editing via user-configured provider |
+| **Cloud** | `media` | — | ✅ *(opt-in)* | Optional image/audio/video analysis via user-configured provider |
 
 ---
+
+## MCP Resources & Prompts
+
+### Resources
+- `nidooffice://guide/docs` — Word (`docs_apply`) op reference & restricted HTML rules
+- `nidooffice://guide/sheets` — Excel (`sheet_apply`) cell patches & workbook DSL reference
+- `nidooffice://guide/slides` — PowerPoint (`slides_apply`) op groups & target syntax
+- `nidooffice://guide/slides/design` — Staged presentation design workflow
+- `nidooffice://guide/slides/spec` — JSON schema for `outline.json` and `pages/NN.json`
+
+### Prompts
+- `create-presentation` — End-to-end staged presentation creation & audit workflow
+- `audit-document` — Inspect and audit a `.docx`, `.xlsx`, or `.pptx` file for defects
+- `fill-template` — Strict `{{key}}` mail-merge workflow with verification
+
+---
+
+## Security & Configuration
+
+- **Local-First by Default:** All built-in standalone tools and local document CLI operations run entirely on-device without accounts or cloud uploads. Only the opt-in `search`, `image`, and `media` tools carry `openWorldHint: true`.
+- **Filesystem Allowlist (`NIDOOFFICE_ALLOWED_ROOTS`):** Set a path-delimited list of allowed directories (e.g. `NIDOOFFICE_ALLOWED_ROOTS=/workspace`) to confine every file read/write with symlink-aware canonical path verification.
+- **HTTP Hardening:** Non-loopback `--http` binds refuse to start without `--token <secret>` (verified with constant-time comparison). Server-side URL downloads enforce DNS + IP blocklists against loopback, private RFC1918, link-local, and cloud metadata endpoints.
+
+---
+
+## Development & Testing
+
+```bash
+npm run typecheck   # Strict TypeScript check
+npm run build       # Compile src/ -> dist/
+npm test            # Run MCP protocol, standalone engine, security & HTTP test suite
+```
 
 ## Agent Skill
 
-Install the bundled `SKILL.md` into your coding agent automatically:
-
-```bash
-nidooffice skill install all
-```
-
-Or copy [`skills/nidooffice/SKILL.md`](skills/nidooffice/SKILL.md) directly into your agent's skills directory.
-
----
+A reusable Agent Skill is bundled at [`skills/nidooffice/SKILL.md`](skills/nidooffice/SKILL.md) for AI coding agents.
 
 ## Links
 
-- **Website & MCP Docs:** https://office.nido-holdings.com/ai-mcp
-- **Desktop Releases:** https://github.com/stevedat/nidooffice-releases
-- **Issues & Support:** https://github.com/stevedat/nidooffice-releases/issues
+- **Documentation:** https://office.nido-holdings.com/ai-mcp
+- **Optional NidoOffice Desktop/CLI Releases:** https://github.com/stevedat/nidooffice-releases
+- **Issues:** https://github.com/stevedat/nidooffice-mcp/issues
