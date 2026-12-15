@@ -1,27 +1,10 @@
-FROM node:22-slim AS builder
+FROM node:22-alpine
 
 WORKDIR /app
-
-COPY package.json package-lock.json ./
-RUN npm ci --ignore-scripts
-
-COPY tsconfig.json ./
+COPY package.json ./
+RUN npm install --omit=dev --no-audit --no-fund
 COPY src ./src
-RUN npm run build
-
-FROM node:22-slim AS runtime
-
-WORKDIR /app
-
-ENV NODE_ENV=production
-
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
-
-COPY --from=builder /app/dist ./dist
+COPY skills ./skills
 COPY LICENSE README.md ./
 
-RUN chown -R node:node /app
-USER node
-
-ENTRYPOINT ["node", "dist/cli.js"]
+ENTRYPOINT ["node", "src/server.mjs"]
