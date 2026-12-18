@@ -1,5 +1,7 @@
 # NidoOffice MCP Server
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-stevedat-nidooffice-mcp-6044223b/badge.svg)](https://www.tensorblock.co/mcp/servers/github-stevedat-nidooffice-mcp-6044223b)
+
 [![Glama MCP Server Score](https://glama.ai/mcp/servers/stevedat/nidooffice-mcp/badges/score.svg)](https://glama.ai/mcp/servers/stevedat/nidooffice-mcp)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981.svg)](LICENSE)
 [![Node >= 20](https://img.shields.io/badge/Node-%3E%3D20-38bdf8.svg)](package.json)
