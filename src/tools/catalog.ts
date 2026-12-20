@@ -355,6 +355,30 @@ export const CATALOG_TOOLS: readonly CatalogToolDef[] = [
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
   {
+    name: 'scrub',
+    command: 'scrub',
+    description:
+      'Anonymize text, non-formula numbers, and personal docProps metadata in a .docx, .xlsx, or .pptx offline while preserving exact XML structure, formulas, styles, and character/Vietnamese diacritic height classes.',
+    positionals: [{ key: 'file', description: 'path of the .docx, .xlsx, or .pptx to anonymize', isPath: 'read' }],
+    options: [
+      {
+        key: 'out',
+        kind: 'string',
+        description: 'output scrubbed file path (required)',
+        required: true,
+        isPath: 'write',
+      },
+      {
+        key: 'keep_metadata',
+        option: 'keep-metadata',
+        kind: 'boolean',
+        description: 'keep document properties and comment/revision author names intact',
+      },
+      { key: 'force', kind: 'boolean', description: 'overwrite an existing output file' },
+    ],
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
     name: 'pdf_read',
     command: 'pdf',
     verb: 'read',

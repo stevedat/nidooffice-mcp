@@ -1,6 +1,6 @@
 {
   "name": "nidooffice-mcp",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Local-first Model Context Protocol (MCP) server for DOCX, XLSX, PPTX, PDF, Markdown, HTML, and CSV document automation — built with @modelcontextprotocol/sdk, a standalone pure-TypeScript OOXML engine, and optional NidoOffice CLI acceleration.",
   "type": "module",
   "license": "MIT",

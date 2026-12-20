@@ -51,9 +51,12 @@ export function assignDefaultHttpOutput(
     args.out = join(ctx.scratchDir, `out-${suffix}`, `${stem || 'document'}.${ext}`)
     return
   }
-  if (tool.name === 'merge' && typeof args.file === 'string') {
+  if ((tool.name === 'merge' || tool.name === 'scrub') && typeof args.file === 'string') {
     const ext = extname(args.file) || '.docx'
-    args.out = join(ctx.scratchDir, `merged-${suffix}${ext}`)
+    args.out = join(
+      ctx.scratchDir,
+      `${tool.name === 'scrub' ? 'scrubbed' : 'merged'}-${suffix}${ext}`,
+    )
   }
 }
 

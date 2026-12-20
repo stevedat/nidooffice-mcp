@@ -50,7 +50,7 @@ const CORE_ABOUT =
 
 const WORKFLOW_NOTES = [
   'Editing workflow: inspect the target file with *_read first (noting detail.revision), consult guide (or nidooffice://guide/* resources) for op syntax, then call *_apply (optionally passing expected_revision to prevent overwriting concurrent edits). Always verify results with *_check / slides_audit and render / slides_render when visual inspection is available.',
-  'Local Spaces: inside a .nido/ Space, source/archive/template/.nido paths are write-protected at the server boundary; inspect roles and SHA-256 lineage freshness with space_inspect and space_lineage.',
+  'Local Spaces: inside a .nido/ Space, source/archive/template/.nido paths are write-protected at the server boundary; inspect roles, SHA-256 lineage freshness, and checklist status with space_inspect, space_lineage, and space_checklist. Use scrub to anonymize sensitive Office files offline.',
   'Presentations: use create_pptx for concise decks (<= 5 slides); use the staged pipeline (deck_start -> deck_page per slide -> deck_build -> slides_audit / slides_render -> deck_replace) for longer or design-sensitive decks.',
 ]
 
@@ -116,8 +116,8 @@ async function executeCatalogTool(
 }
 
 /**
- * Instantiates the complete NidoOffice MCP server with all 35 tools
- * (33 in HTTP mode), 5 guide resources, 1 offline MCP App preview resource
+ * Instantiates the complete NidoOffice MCP server with all 37 tools
+ * (35 in HTTP mode), 5 guide resources, 1 offline MCP App preview resource
  * (`ui://nidooffice/preview.html`), and 3 workflow prompts.
  */
 export function createNidoOfficeMcpServer(ctx: ExecutionContext): McpServer {

@@ -2,9 +2,9 @@
 %global __requires_exclude_from ^%{_datadir}/%{name}/node_modules/.*$
 
 Name:           nidooffice-mcp
-Version:        1.0.0
+Version:        1.2.0
 Release:        1%{?dist}
-Summary:        Local-first MCP server (33 tools) for DOCX, XLSX, PPTX, PDF, Markdown & CSV
+Summary:        Local-first MCP server (37 tools) for DOCX, XLSX, PPTX, PDF, Markdown & CSV
 
 # Upstream package is MIT; bundled pure-JS runtime dependencies in node_modules
 # (@modelcontextprotocol/sdk, jszip, zod and transitive deps) are all Fedora-allowed
@@ -22,8 +22,10 @@ Open-source (MIT) TypeScript Model Context Protocol (MCP) server for local-first
 Office document automation across .docx, .xlsx, .pptx, .pdf, .md, .html, and
 .csv files.
 
-Includes 33 tools, 5 guide resources (nidooffice://guide/*), 3 workflow prompts,
-stdio and Streamable HTTP transports, path-boundary sandboxing, and a built-in
+Includes 37 tools (35 HTTP), 6 resources (5 nidooffice://guide/* guides plus
+offline SEP-1865 preview app ui://nidooffice/preview.html), 3 workflow prompts,
+stdio and Streamable HTTP transports, @nido/space write-boundary protection,
+SHA-256 optimistic revision locks, offline OOXML scrubbing, and a built-in
 pure-TypeScript OOXML engine that runs standalone with optional local NidoOffice
 CLI acceleration.
 
@@ -66,8 +68,8 @@ p.stdout.on("data", (d) => {
       p.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }) + "\n");
     } else if (msg.id === 2) {
       const count = msg.result?.tools?.length ?? 0;
-      if (count !== 33) {
-        console.error(`Expected 33 tools, got ${count}`);
+      if (count !== 37) {
+        console.error(`Expected 37 tools, got ${count}`);
         process.exit(1);
       }
       console.log(`MCP smoke test OK: ${count} tools`);
@@ -90,5 +92,9 @@ setTimeout(() => { console.error("MCP smoke test timeout"); p.kill(); process.ex
 %{_datadir}/%{name}/
 
 %changelog
+* Sun Dec 20 2026 Dat Tran <support@nido-holdings.com> - 1.2.0-1
+- Add space_checklist and offline OOXML scrub tools (37 MCP tools, 24 standalone)
+- Sync SKILL.md v2.75.0, SEP-1865 preview card, and @nido/space write boundaries
+
 * Tue Dec 15 2026 Dat Tran <support@nido-holdings.com> - 1.0.0-1
 - Initial Fedora COPR package for nidooffice-mcp 1.0.0 (33 MCP tools, 5 guide resources, 3 prompts)

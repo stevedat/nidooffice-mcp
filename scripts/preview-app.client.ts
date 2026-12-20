@@ -16,7 +16,7 @@ interface PreviewPayload {
 }
 
 const root = document.getElementById('app')!
-const app = new App({ name: 'NidoOffice Preview', version: '1.1.0' }, {})
+const app = new App({ name: 'NidoOffice Preview', version: '1.2.0' }, {})
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,

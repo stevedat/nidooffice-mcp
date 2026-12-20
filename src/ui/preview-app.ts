@@ -17,6 +17,7 @@ export const PREVIEW_UI_TOOLS = new Set([
   'slides_render',
   'space_inspect',
   'space_lineage',
+  'space_checklist',
 ])
 
 const MAX_EXCERPT_CHARS = 6000
@@ -114,6 +115,26 @@ export function buildPreviewStructuredContent(input: {
         rows: entries
           .slice(0, 40)
           .map((e) => [e.rel_path, e.state, e.recorded_sha256.slice(0, 12)]),
+      }
+    }
+    return payload
+  }
+
+  if (toolName === 'space_checklist') {
+    payload.metrics = [
+      { label: 'Total', value: String(detail.total ?? 0) },
+      { label: 'OK', value: String(detail.ok_count ?? 0) },
+      { label: 'Blocking', value: String(detail.blocking_count ?? 0) },
+    ]
+    const items = Array.isArray(detail.items)
+      ? (detail.items as Array<{ requirement: string; status: string; blocking: boolean }>)
+      : []
+    if (items.length > 0) {
+      payload.table = {
+        headers: ['Requirement', 'Status', 'Blocking'],
+        rows: items
+          .slice(0, 40)
+          .map((it) => [it.requirement, it.status, it.blocking ? 'yes' : 'no']),
       }
     }
     return payload

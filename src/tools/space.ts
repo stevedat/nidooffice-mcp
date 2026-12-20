@@ -1,6 +1,6 @@
 import { existsSync, statSync } from 'node:fs'
 import { z } from 'zod'
-import { inspectLocalSpace, inspectSpaceLineage } from '@nido/space'
+import { inspectLocalSpace, inspectSpaceLineage, readSpaceChecklist } from '@nido/space'
 import {
   assertPathAllowed,
   canonicalPath,
@@ -156,6 +156,59 @@ export const SPACE_TOOLS: SpaceToolDef[] = [
         }
       } catch (err) {
         return { error: spaceError('space_lineage', err) }
+      }
+    },
+  },
+  {
+    name: 'space_checklist',
+    description:
+      'Read .nido/checklist.json verification items and open blocking counts for a .nido/ Local Space. Read-only.',
+    shape: {
+      folder: z.string().optional().describe('Space folder path (default: working directory)'),
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    run: (args, ctx) => {
+      try {
+        const { folder } = resolveSpaceFolder(args.folder, ctx)
+        const { checklist, hasChecklist, warning } = readSpaceChecklist(folder)
+        const blockingCount = checklist.items.filter((i) => i.blocking && i.status !== 'ok').length
+        const okCount = checklist.items.filter((i) => i.status === 'ok').length
+        return {
+          ok: {
+            status: 'ok',
+            command: 'space_checklist',
+            engine: 'standalone',
+            summary: hasChecklist
+              ? `Checklist: ${checklist.items.length} item(s) (${okCount} ok, ${blockingCount} blocking)`
+              : 'No .nido/checklist.json recorded yet for this Space',
+            detail: {
+              folder,
+              recorded: hasChecklist,
+              title: checklist.title ?? null,
+              updated_at: checklist.updatedAt || null,
+              ...(warning ? { warning } : {}),
+              total: checklist.items.length,
+              ok_count: okCount,
+              blocking_count: blockingCount,
+              items: checklist.items.slice(0, 200).map((it) => ({
+                id: it.id,
+                requirement: it.requirement,
+                status: it.status,
+                blocking: it.blocking,
+                evidence_refs: it.evidenceRefs,
+                draft_refs: it.draftRefs,
+                note: it.note,
+              })),
+            },
+          },
+        }
+      } catch (err) {
+        return { error: spaceError('space_checklist', err) }
       }
     },
   },

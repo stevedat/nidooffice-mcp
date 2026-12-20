@@ -9,6 +9,7 @@ import {
   type ToolOutcome,
 } from '../types.js'
 import { locateNidoOfficeCli } from './locator.js'
+import { scrubOoxmlBuffer, type ScrubFormat } from './scrub.js'
 import {
   buildDocxBuffer,
   buildPptxBuffer,
@@ -43,6 +44,7 @@ export const STANDALONE_SUPPORTED_TOOLS = new Set([
   'create_pptx',
   'slides_replace',
   'merge',
+  'scrub',
   'convert',
 ])
 
@@ -149,6 +151,8 @@ export async function executeStandaloneTool(
         return await handleSlidesReplace(args, ctx)
       case 'merge':
         return await handleMerge(args, ctx)
+      case 'scrub':
+        return await handleScrub(args, ctx)
       case 'convert':
         return await handleConvert(args, ctx)
       default:
@@ -936,6 +940,38 @@ async function handleMerge(args: Record<string, unknown>, ctx: ExecutionContext)
         unused_keys: result.unusedKeys,
         unresolved_placeholders: result.unresolvedPlaceholders,
       },
+    },
+  )
+}
+
+const SCRUB_FORMATS: readonly ScrubFormat[] = ['docx', 'pptx', 'xlsx']
+
+async function handleScrub(args: Record<string, unknown>, ctx: ExecutionContext): Promise<ToolOutcome> {
+  const { path, buffer } = readInputChecked(String(args.file), ctx)
+  const format = extname(path).toLowerCase().replace(/^\./, '') as ScrubFormat
+  if (!SCRUB_FORMATS.includes(format)) {
+    return fail(
+      'scrub',
+      EXIT_CODES.usage,
+      'unsupported',
+      `Cannot scrub .${format} files; pass a .docx, .xlsx, or .pptx file.`,
+      'Pass a .docx, .xlsx, or .pptx file.',
+      { supported: [...SCRUB_FORMATS] },
+    )
+  }
+  const outArg = typeof args.out === 'string' ? args.out : ''
+  if (!outArg) return fail('scrub', EXIT_CODES.usage, 'missing_argument', 'out is required')
+
+  const { buffer: scrubbed, stats } = await scrubOoxmlBuffer(buffer, format, {
+    keepMetadata: args.keep_metadata === true,
+  })
+  const outPath = writeOutputChecked(outArg, scrubbed, args.force === true, ctx)
+  return ok(
+    'scrub',
+    `Scrubbed ${stats.textNodesScrubbed} text node(s), ${stats.numericCellsScrubbed} numeric cell(s), and ${stats.metadataFieldsScrubbed} metadata field(s) -> ${basename(outPath)}`,
+    {
+      output_path: outPath,
+      detail: { ...stats },
     },
   )
 }

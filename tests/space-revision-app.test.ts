@@ -241,7 +241,7 @@ describe('Space write-boundary, optimistic revision lock, and MCP Apps preview',
     expect(html).not.toMatch(/<link[^>]+href=["']https?:/i)
 
     const { tools } = await client.listTools()
-    for (const toolName of ['info', 'docs_read', 'space_inspect', 'space_lineage']) {
+    for (const toolName of ['info', 'docs_read', 'space_inspect', 'space_lineage', 'space_checklist']) {
       const tool = tools.find((t) => t.name === toolName)
       expect(tool?._meta).toMatchObject({ ui: { resourceUri: PREVIEW_APP_URI } })
     }
@@ -256,5 +256,47 @@ describe('Space write-boundary, optimistic revision lock, and MCP Apps preview',
       canOpenDesktop: true,
     })
     expect(info.structuredContent?.revision).toMatch(/^[0-9a-f]{16}$/)
+  })
+
+  it('runs space_checklist and standalone offline scrub with @nido/space write protection', async () => {
+    const cl = await call('space_checklist', { folder: spaceDir })
+    expect(cl.isError).toBe(false)
+    expect(cl.json().detail.recorded).toBe(true)
+    expect(cl.json().detail.total).toBeGreaterThan(0)
+    expect(cl.structuredContent).toMatchObject({
+      tool: 'space_checklist',
+      canOpenDesktop: true,
+    })
+
+    // Build a sensitive Vietnamese DOCX inside output folder, then scrub it cleanly
+    const sensitiveDoc = join(spaceDir, '01_Du_thao', 'sensitive.docx')
+    const created = await call('create_docx', {
+      markdown: '# Hợp đồng Nguyễn Văn Mẫu\n\nSố tiền thanh toán: 150000000 VND.',
+      out: sensitiveDoc,
+    })
+    expect(created.isError, created.text).toBe(false)
+
+    const scrubbedDoc = join(spaceDir, '01_Du_thao', 'scrubbed.docx')
+    const okScrub = await call('scrub', { file: sensitiveDoc, out: scrubbedDoc })
+    expect(okScrub.isError, okScrub.text).toBe(false)
+    expect(okScrub.json().detail).toMatchObject({
+      format: 'docx',
+      metadataPreserved: false,
+    })
+    expect(okScrub.json().detail.textNodesScrubbed).toBeGreaterThan(0)
+
+    const readBack = await call('docs_read', { file: scrubbedDoc, full: true })
+    expect(readBack.isError).toBe(false)
+    expect(readBack.text).not.toContain('Nguyễn Văn Mẫu')
+    expect(readBack.text).not.toContain('150000000')
+    expect(readBack.text).toContain('888888888')
+
+    // Scrubbing into a read-only Space folder is blocked in code
+    const blocked = await call('scrub', {
+      file: sensitiveDoc,
+      out: join(spaceDir, '03_Tai_lieu_doi_tac', 'evil-scrubbed.docx'),
+    })
+    expect(blocked.isError).toBe(true)
+    expect(blocked.json().error).toBe('space_write_protected')
   })
 })
