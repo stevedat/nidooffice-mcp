@@ -1,0 +1,195 @@
+import { build } from 'esbuild'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const ROOT = join(here, '..')
+const ENTRY = join(here, 'preview-app.client.ts')
+const OUT_FILE = join(ROOT, 'src/ui/preview-app.generated.ts')
+
+const CSS = `
+:root {
+  color-scheme: light dark;
+  --bg: var(--color-background-primary, #ffffff);
+  --bg-muted: var(--color-background-secondary, #f5f6f8);
+  --fg: var(--color-text-primary, #17191c);
+  --fg-muted: var(--color-text-secondary, #5a6270);
+  --border: var(--color-border-primary, #dce0e6);
+  --accent: var(--color-accent-primary, #2563eb);
+  --font: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  --mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: var(--color-background-primary, #16181d);
+    --bg-muted: var(--color-background-secondary, #1f232b);
+    --fg: var(--color-text-primary, #eef1f5);
+    --fg-muted: var(--color-text-secondary, #9aa4b2);
+    --border: var(--color-border-primary, #2f3542);
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 12px;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.card { display: flex; flex-direction: column; gap: 10px; }
+.top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+}
+.title-wrap { min-width: 0; flex: 1; }
+.header-title { font-size: 14px; font-weight: 600; }
+.file-path {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-muted);
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.badge-btn { cursor: pointer; }
+.badge-btn:hover { border-color: var(--accent); }
+.role-source, .role-archive { border-color: #d97706; }
+.role-output { border-color: #16a34a; }
+.action-btn {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.action-btn:disabled { opacity: 0.65; cursor: default; }
+.summary { color: var(--fg); font-size: 12.5px; }
+.muted { color: var(--fg-muted); font-size: 11.5px; }
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+}
+.metric {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-muted);
+  padding: 8px 10px;
+}
+.metric-label { font-size: 11px; color: var(--fg-muted); }
+.metric-value { font-size: 14px; font-weight: 600; margin-top: 2px; }
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+.page-fig {
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-muted);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.page-img {
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+}
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.preview-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.preview-table th, .preview-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.preview-table th {
+  background: var(--bg-muted);
+  color: var(--fg-muted);
+  font-weight: 600;
+}
+.excerpt {
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-muted);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 360px;
+  overflow-y: auto;
+}
+`.trim()
+
+export async function buildMcpPreviewApp() {
+  const result = await build({
+    entryPoints: [ENTRY],
+    bundle: true,
+    minify: true,
+    write: false,
+    format: 'iife',
+    platform: 'browser',
+    target: 'es2022',
+    legalComments: 'none',
+  })
+  const js = result.outputFiles[0].text.replace(/<\/script>/gi, '<\\/script>')
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>NidoOffice Preview</title>
+<style>${CSS}</style>
+</head>
+<body>
+<div id="app"></div>
+<script>${js}</script>
+</body>
+</html>`
+
+  const ts = `// Auto-generated by scripts/build-mcp-app.mjs — self-contained offline MCP App UI (SEP-1865)
+export const PREVIEW_APP_HTML = ${JSON.stringify(html)}
+`
+  await mkdir(dirname(OUT_FILE), { recursive: true })
+  await writeFile(OUT_FILE, ts, 'utf8')
+  return { outFile: OUT_FILE, bytes: Buffer.byteLength(html, 'utf8') }
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const res = await buildMcpPreviewApp()
+  console.log(`built MCP App UI: ${res.outFile} (${res.bytes} bytes)`)
+}

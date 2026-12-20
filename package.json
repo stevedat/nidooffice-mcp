@@ -1,6 +1,6 @@
 {
   "name": "nidooffice-mcp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Local-first Model Context Protocol (MCP) server for DOCX, XLSX, PPTX, PDF, Markdown, HTML, and CSV document automation — built with @modelcontextprotocol/sdk, a standalone pure-TypeScript OOXML engine, and optional NidoOffice CLI acceleration.",
   "type": "module",
   "license": "MIT",
@@ -20,10 +20,12 @@
     "dist",
     "skills",
     "README.md",
+    "AGENTS.md",
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build:ui": "node scripts/build-mcp-app.mjs",
+    "build": "node scripts/build-mcp-app.mjs && tsc -p tsconfig.json",
     "prepare": "npm run build",
     "start": "node dist/cli.js",
     "typecheck": "tsc --noEmit",
@@ -32,11 +34,14 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@nido/space": "https://github.com/stevedat/nido-space/releases/download/v0.1.2/nido-space-0.1.2.tgz",
     "jszip": "^3.10.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/ext-apps": "^2.2.0",
     "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
     "typescript": "^5.9.3",
     "vitest": "^4.1.2"
   },
@@ -63,6 +68,6 @@
     "document-automation"
   ],
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.0.0"
   }
 }

@@ -14,7 +14,7 @@ tags: [office, docx, xlsx, pptx, pdf, mcp, local-first, spreadsheets, presentati
 
 ## Overview
 
-`nidooffice-mcp` is an open-source (MIT) Model Context Protocol (MCP) server providing **33 document tools**, **5 `nidooffice://guide/*` resources**, and **3 workflow prompts** for `.docx`, `.xlsx`, `.pptx`, `.pdf`, `.md`, `.html`, and `.csv` files.
+`nidooffice-mcp` is an open-source (MIT) Model Context Protocol (MCP) server providing **35 document & Space tools**, **6 MCP resources** (5 `nidooffice://guide/*` guides + 1 offline SEP-1865 MCP App preview at `ui://nidooffice/preview.html`), and **3 workflow prompts** for `.docx`, `.xlsx`, `.pptx`, `.pdf`, `.md`, `.html`, and `.csv` files.
 
 Core OOXML creation, reading, auditing, mail-merge, staged deck building, and text/OOXML conversion run directly inside the Node.js MCP server with zero external dependencies. When the optional local `nidooffice` CLI is installed, the server automatically unlocks byte-preserving OOXML edit batches (`docs_apply`, `sheet_apply`, `slides_apply`), Rust spreadsheet evaluation, PDFium tools, Chromium PNG/PDF rendering, and desktop editor bridging.
 
@@ -28,18 +28,20 @@ Core OOXML creation, reading, auditing, mail-merge, staged deck building, and te
 
 ### 1. Inspect before modifying
 
-Read document metadata and structure first (`info`, `docs_read`, `sheet_read`, `slides_read`, `pdf_read`).
+Read document metadata and structure first (`info`, `docs_read`, `sheet_read`, `slides_read`, `pdf_read`). Capture `detail.revision` (16-hex SHA-256 prefix) and pass `expected_revision` on mutating calls (`docs_apply`, `sheet_apply`, `slides_apply`, `slides_replace`, `pdf_compress`) so concurrent edits fail fast with `revision_conflict`.
+
+When working inside a `.nido/` Local Space folder, call `space_inspect` and `space_lineage` first to inspect folder roles and verify SHA-256 source freshness.
 
 ### 2. Follow structured authoring & editing loops
 
-- **Word (`.docx`)**: `create_docx` for new files from Markdown/HTML; `docs_read` -> `docs_apply` (with `dry_run: true` first) -> `docs_check`.
+- **Word (`.docx`)**: `create_docx` for new files from Markdown/HTML; `docs_read` -> `docs_apply` (with `expected_revision` and `dry_run: true` first) -> `docs_check`.
 - **Excel (`.xlsx`)**: `create_xlsx` for new workbooks with formulas; `sheet_read` -> `sheet_apply` -> `sheet_check`.
 - **PowerPoint (`.pptx`)**: `create_pptx` for concise decks; or staged `deck_start` -> `deck_page` (in outline order) -> `deck_build` -> `slides_audit` + `slides_render` -> `deck_replace`.
 - **Templates**: `info` -> `merge` (`strict: true`) -> verify with `*_read`.
 
 ### 3. Security & Sandboxing
 
-Set `NIDOOFFICE_ALLOWED_ROOTS` to restrict file access to approved project directories. Only the optional `search`, `image`, and `media` tools transmit data off-device.
+Set `NIDOOFFICE_ALLOWED_ROOTS` to restrict file access to approved project directories. Inside a `.nido/` Local Space (`@nido/space`), writes to `source`, `archive`, `.nido/*`, and locked `template` paths are blocked in code with `space_write_protected` (set `NIDOOFFICE_ALLOW_TEMPLATE_WRITE=1` only when intentionally editing templates). Only the optional `search`, `image`, and `media` tools transmit data off-device.
 
 ## MCP Registration
 

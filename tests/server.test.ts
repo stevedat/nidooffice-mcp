@@ -37,12 +37,12 @@ describe('NidoOffice MCP Server protocol compliance', () => {
     }
   })
 
-  it('registers all 33 tools in stdio mode with accurate annotations', async () => {
+  it('registers all 35 tools in stdio mode with accurate annotations', async () => {
     const pair = await connectTestPair('stdio')
     activeClose = pair.close
 
     const { tools } = await pair.client.listTools()
-    expect(tools).toHaveLength(33)
+    expect(tools).toHaveLength(35)
 
     const names = new Set(tools.map((t) => t.name))
     expect(names.has('info')).toBe(true)
@@ -50,6 +50,8 @@ describe('NidoOffice MCP Server protocol compliance', () => {
     expect(names.has('sheet_apply')).toBe(true)
     expect(names.has('deck_start')).toBe(true)
     expect(names.has('deck_replace')).toBe(true)
+    expect(names.has('space_inspect')).toBe(true)
+    expect(names.has('space_lineage')).toBe(true)
     expect(names.has('open')).toBe(true)
     expect(names.has('selection')).toBe(true)
 
@@ -64,24 +66,27 @@ describe('NidoOffice MCP Server protocol compliance', () => {
     expect(docsApply?.annotations?.destructiveHint).toBe(true)
   })
 
-  it('omits localOnly GUI tools in http mode (31 tools)', async () => {
+  it('omits localOnly GUI tools in http mode (33 tools)', async () => {
     const pair = await connectTestPair('http')
     activeClose = pair.close
 
     const { tools } = await pair.client.listTools()
-    expect(tools).toHaveLength(31)
+    expect(tools).toHaveLength(33)
     const names = new Set(tools.map((t) => t.name))
     expect(names.has('open')).toBe(false)
     expect(names.has('selection')).toBe(false)
+    expect(names.has('space_inspect')).toBe(true)
+    expect(names.has('space_lineage')).toBe(true)
   })
 
-  it('exposes all 5 nidooffice://guide/* resources and reads them cleanly', async () => {
+  it('exposes all 5 nidooffice://guide/* resources plus ui://nidooffice/preview.html', async () => {
     const pair = await connectTestPair('stdio')
     activeClose = pair.close
 
     const { resources } = await pair.client.listResources()
-    expect(resources).toHaveLength(5)
+    expect(resources).toHaveLength(6)
     const uris = resources.map((r) => r.uri)
+    expect(uris).toContain('ui://nidooffice/preview.html')
     expect(uris).toContain('nidooffice://guide/docs')
     expect(uris).toContain('nidooffice://guide/sheets')
     expect(uris).toContain('nidooffice://guide/slides')

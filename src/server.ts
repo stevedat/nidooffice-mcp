@@ -1,3 +1,4 @@
+import { isAbsolute, resolve } from 'node:path'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
@@ -16,11 +17,18 @@ import {
 } from './tools/catalog.js'
 import { DECK_TOOLS, runDeckToolSafe } from './tools/deck.js'
 import { formatToolResult } from './tools/result.js'
+import { runSpaceTool, SPACE_TOOLS } from './tools/space.js'
 import {
   assignDefaultHttpOutput,
   materializeHttpInputs,
   remoteInputError,
 } from './transport/remote.js'
+import {
+  PREVIEW_APP_HTML,
+  PREVIEW_APP_MIME,
+  PREVIEW_APP_URI,
+  PREVIEW_UI_TOOLS,
+} from './ui/preview-app.js'
 import {
   SERVER_NAME,
   SERVER_VERSION,
@@ -29,11 +37,20 @@ import {
   type ToolOutcome,
 } from './types.js'
 
+const MUTATING_REVISION_TOOLS = new Set([
+  'docs_apply',
+  'sheet_apply',
+  'slides_apply',
+  'slides_replace',
+  'pdf_compress',
+])
+
 const CORE_ABOUT =
   'NidoOffice MCP Server: local-first creation, inspection, auditing, mail-merge, conversion, editing, and rendering for Office documents (docx, xlsx, pptx, pdf, md, html, csv). Runs directly in pure Node.js for core OOXML/text operations and unlocks full native editing, Rust spreadsheet evaluation, PDFium, layout rendering, and desktop integration when the local NidoOffice CLI is installed.'
 
 const WORKFLOW_NOTES = [
-  'Editing workflow: inspect the target file with *_read first, consult guide (or nidooffice://guide/* resources) for op syntax, then call *_apply. Always verify results with *_check / slides_audit and render / slides_render when visual inspection is available.',
+  'Editing workflow: inspect the target file with *_read first (noting detail.revision), consult guide (or nidooffice://guide/* resources) for op syntax, then call *_apply (optionally passing expected_revision to prevent overwriting concurrent edits). Always verify results with *_check / slides_audit and render / slides_render when visual inspection is available.',
+  'Local Spaces: inside a .nido/ Space, source/archive/template/.nido paths are write-protected at the server boundary; inspect roles and SHA-256 lineage freshness with space_inspect and space_lineage.',
   'Presentations: use create_pptx for concise decks (<= 5 slides); use the staged pipeline (deck_start -> deck_page per slide -> deck_build -> slides_audit / slides_render -> deck_replace) for longer or design-sensitive decks.',
 ]
 
@@ -57,34 +74,51 @@ async function executeCatalogTool(
   tool: CatalogToolDef,
   rawArgs: Record<string, unknown>,
   ctx: ExecutionContext,
-): Promise<ToolOutcome> {
+): Promise<{ outcome: ToolOutcome; filePath?: string }> {
   const args = { ...rawArgs }
+  const expectedRevision =
+    typeof args.expected_revision === 'string' ? args.expected_revision : undefined
+  delete args.expected_revision
+
   if (ctx.mode === 'http') {
     try {
       await materializeHttpInputs(tool, args, ctx)
     } catch (err) {
-      return remoteInputError(tool, err)
+      return { outcome: remoteInputError(tool, err) }
     }
     assignDefaultHttpOutput(tool, args, ctx)
   }
 
   const compiled = compileCliInvocation(tool, args)
-  return dispatchTool(
+  const targetFile = typeof args.file === 'string' ? args.file : undefined
+  const outcome = await dispatchTool(
     {
       toolName: tool.name,
       args,
       argv: compiled.argv,
       inline: compiled.inline,
       readPaths: compiled.readPaths,
-      writePaths: compiled.writePaths,
+      writePaths: args.dry_run === true ? [] : compiled.writePaths,
+      targetFile,
+      expectedRevision: MUTATING_REVISION_TOOLS.has(tool.name) ? expectedRevision : undefined,
     },
     ctx,
   )
+  const rawDisplayPath =
+    (outcome.ok && typeof outcome.ok.output_path === 'string' ? outcome.ok.output_path : undefined) ??
+    targetFile
+  const filePath = rawDisplayPath
+    ? isAbsolute(rawDisplayPath)
+      ? rawDisplayPath
+      : resolve(ctx.cwd, rawDisplayPath)
+    : undefined
+  return { outcome, filePath }
 }
 
 /**
- * Instantiates the complete NidoOffice MCP server with all 33 tools
- * (31 in HTTP mode), 5 guide resources, and 3 workflow prompts.
+ * Instantiates the complete NidoOffice MCP server with all 35 tools
+ * (33 in HTTP mode), 5 guide resources, 1 offline MCP App preview resource
+ * (`ui://nidooffice/preview.html`), and 3 workflow prompts.
  */
 export function createNidoOfficeMcpServer(ctx: ExecutionContext): McpServer {
   const server = new McpServer(
@@ -94,16 +128,33 @@ export function createNidoOfficeMcpServer(ctx: ExecutionContext): McpServer {
 
   for (const tool of CATALOG_TOOLS) {
     if (ctx.mode === 'http' && tool.localOnly) continue
+    const shape = buildZodShape(tool, ctx.mode)
+    if (MUTATING_REVISION_TOOLS.has(tool.name)) {
+      shape.expected_revision = z
+        .string()
+        .optional()
+        .describe('SHA-256 revision from prior read; aborts with revision_conflict if changed')
+    }
+    const uiMeta = PREVIEW_UI_TOOLS.has(tool.name)
+      ? { _meta: { ui: { resourceUri: PREVIEW_APP_URI } } }
+      : {}
     server.registerTool(
       tool.name,
       {
         description: tool.description,
-        inputSchema: buildZodShape(tool, ctx.mode),
+        inputSchema: shape,
         annotations: tool.annotations,
+        ...uiMeta,
       },
       async (args) => {
-        const outcome = await executeCatalogTool(tool, args as Record<string, unknown>, ctx)
+        const { outcome, filePath } = await executeCatalogTool(
+          tool,
+          args as Record<string, unknown>,
+          ctx,
+        )
         return formatToolResult(outcome, {
+          toolName: tool.name,
+          filePath,
           images: tool.images,
           plainText: tool.plainText,
           ctx,
@@ -122,10 +173,47 @@ export function createNidoOfficeMcpServer(ctx: ExecutionContext): McpServer {
       },
       async (args) => {
         const outcome = await runDeckToolSafe(deckTool, args as Record<string, unknown>, ctx)
-        return formatToolResult(outcome, { ctx })
+        return formatToolResult(outcome, { toolName: deckTool.name, ctx })
       },
     )
   }
+
+  for (const spaceTool of SPACE_TOOLS) {
+    server.registerTool(
+      spaceTool.name,
+      {
+        description: spaceTool.description,
+        inputSchema: spaceTool.shape,
+        annotations: spaceTool.annotations,
+        _meta: { ui: { resourceUri: PREVIEW_APP_URI } },
+      },
+      async (args) => {
+        const outcome = runSpaceTool(spaceTool, args as Record<string, unknown>, ctx)
+        const folderPath =
+          outcome.ok && typeof outcome.ok.detail?.folder === 'string'
+            ? outcome.ok.detail.folder
+            : undefined
+        return formatToolResult(outcome, {
+          toolName: spaceTool.name,
+          filePath: folderPath,
+          ctx,
+        })
+      },
+    )
+  }
+
+  server.registerResource(
+    'NidoOffice Preview App',
+    PREVIEW_APP_URI,
+    {
+      description: 'Offline interactive preview card for NidoOffice document and Space inspection results',
+      mimeType: PREVIEW_APP_MIME,
+      _meta: { ui: { prefersBorder: false } },
+    },
+    async (uri) => ({
+      contents: [{ uri: uri.href, mimeType: PREVIEW_APP_MIME, text: PREVIEW_APP_HTML }],
+    }),
+  )
 
   for (const resource of GUIDE_RESOURCES) {
     server.registerResource(

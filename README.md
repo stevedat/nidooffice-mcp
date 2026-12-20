@@ -2,12 +2,13 @@
 
 [![Glama MCP Server Score](https://glama.ai/mcp/servers/stevedat/nidooffice-mcp/badges/score.svg)](https://glama.ai/mcp/servers/stevedat/nidooffice-mcp)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981.svg)](LICENSE)
-[![Node >= 20](https://img.shields.io/badge/Node-%3E%3D20-38bdf8.svg)](package.json)
+[![Node >= 22](https://img.shields.io/badge/Node-%3E%3D22-38bdf8.svg)](package.json)
+[![CI](https://github.com/stevedat/nidooffice-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/stevedat/nidooffice-mcp/actions/workflows/ci.yml)
 [![MCP SDK](https://img.shields.io/badge/MCP-Model%20Context%20Protocol-6366f1.svg)](https://modelcontextprotocol.io)
 
 Open-source (**MIT**) TypeScript **Model Context Protocol (MCP) server** for local-first Office document automation across **`.docx`, `.xlsx`, `.pptx`, `.pdf`, `.md`, `.html`, and `.csv`**.
 
-Built directly on `@modelcontextprotocol/sdk`, `zod`, and `jszip`, this repository contains the complete MCP server implementation: **33 tools**, **5 MCP guide resources (`nidooffice://guide/*`)**, **3 workflow prompts**, **stdio** and **Streamable HTTP** transports, per-session file transfer endpoints, path-boundary sandboxing, and SSRF protection.
+Built directly on `@modelcontextprotocol/sdk`, `@nido/space`, `zod`, and `jszip`, this repository contains the complete MCP server implementation: **35 tools**, **6 MCP resources** (5 `nidooffice://guide/*` guides + 1 offline SEP-1865 MCP App preview at `ui://nidooffice/preview.html`), **3 workflow prompts**, **SHA-256 optimistic concurrency (`revision` / `expected_revision`)**, **`.nido/` Local Space write-boundary enforcement**, **stdio** and **Streamable HTTP** transports, per-session file transfer endpoints, path-boundary sandboxing, and SSRF protection.
 
 ---
 
@@ -17,8 +18,8 @@ All MCP protocol handling, schema validation, staged deck orchestration, and sec
 
 | Engine Mode | How It Works | Included Capabilities |
 | :--- | :--- | :--- |
-| **Built-in Standalone Engine** *(Zero external dependencies — works in pure Node.js & Docker)* | Pure TypeScript OOXML/ZIP & text engine (`src/engine/standalone.ts`, `src/engine/ooxml.ts`) powered by `jszip`. | **20 tools out of the box:** `info`, `create_docx`, `docs_read`, `docs_check`, `create_xlsx`, `sheet_read`, `sheet_check`, `create_pptx`, `slides_read`, `slides_audit`, `slides_check`, `slides_replace`, `deck_start`, `deck_page`, `deck_build`, `deck_replace`, `merge`, `convert` (CSV/XLSX/DOCX/PPTX/MD/HTML), `guide`, `capabilities`, plus all 5 `nidooffice://guide/*` resources and 3 prompts. |
-| **Optional Local NidoOffice CLI Engine** *(Automatic when installed)* | Auto-discovers the local `nidooffice` CLI (`NIDOOFFICE_CLI`, `~/.nidooffice/launcher`, OS install paths, or `PATH`) and invokes individual document commands (`nidooffice <cmd> --json`). | Unlocks all **33 tools** with full native fidelity: byte-preserving OOXML round-trip edit batches (`docs_apply`, `sheet_apply`, `slides_apply`), Rust spreadsheet formula engine, PDFium extraction & compression (`pdf_read`, `pdf_compress`), Chromium visual PNG rendering & PDF printing (`render`, `slides_render`, `create_pdf`), legacy format conversion, desktop editor bridge (`open`, `selection`), and opt-in cloud helpers (`search`, `image`, `media`). |
+| **Built-in Standalone Engine** *(Zero external dependencies — works in pure Node.js & Docker)* | Pure TypeScript OOXML/ZIP & text engine (`src/engine/standalone.ts`, `src/engine/ooxml.ts`) + `@nido/space`. | **22 tools out of the box:** `info`, `create_docx`, `docs_read`, `docs_check`, `create_xlsx`, `sheet_read`, `sheet_check`, `create_pptx`, `slides_read`, `slides_audit`, `slides_check`, `slides_replace`, `deck_start`, `deck_page`, `deck_build`, `deck_replace`, `merge`, `convert` (CSV/XLSX/DOCX/PPTX/MD/HTML), `space_inspect`, `space_lineage`, `guide`, `capabilities`, plus all 5 `nidooffice://guide/*` resources, the offline `ui://nidooffice/preview.html` MCP App, and 3 prompts. |
+| **Optional Local NidoOffice CLI Engine** *(Automatic when installed)* | Auto-discovers the local `nidooffice` CLI (`NIDOOFFICE_CLI`, `~/.nidooffice/launcher`, OS install paths, or `PATH`) and invokes individual document commands (`nidooffice <cmd> --json`). | Unlocks all **35 tools** with full native fidelity: byte-preserving OOXML round-trip edit batches (`docs_apply`, `sheet_apply`, `slides_apply`), Rust spreadsheet formula engine, PDFium extraction & compression (`pdf_read`, `pdf_compress`), Chromium visual PNG rendering & PDF printing (`render`, `slides_render`, `create_pdf`), legacy format conversion, desktop editor bridge (`open`, `selection`), and opt-in cloud helpers (`search`, `image`, `media`). |
 
 Control engine selection at any time with `--engine auto` (default), `--engine standalone`, or `--engine cli` (or `NIDOOFFICE_ENGINE`).
 
@@ -89,7 +90,7 @@ Install the optional local **NidoOffice** CLI/desktop engine for macOS, Windows,
 
 ---
 
-## MCP Tools (33)
+## MCP Tools (35)
 
 | Domain | Tool | Standalone | With NidoOffice CLI | Description |
 | :--- | :--- | :---: | :---: | :--- |
@@ -118,6 +119,8 @@ Install the optional local **NidoOffice** CLI/desktop engine for macOS, Windows,
 | **PowerPoint** | `deck_replace` | ✅ | ✅ | Fix round: rewrite, validate, and rebuild one slide in a built deck |
 | **PowerPoint** | `slides_apply` | — | ✅ | Atomic slide edit ops (`setText`, `addElement`, `addPicture`, `setTransform`, etc.) |
 | **PowerPoint** | `slides_render` | — | ✅ | Render `.pptx` slides to PNG images and attach previews in tool output |
+| **Space** | `space_inspect` | ✅ | ✅ | Inspect `.nido/` Local Space roles, folder rules, guide, checklist counts, and write boundaries |
+| **Space** | `space_lineage` | ✅ | ✅ | Verify SHA-256 freshness (`fresh` / `modified` / `missing`) of tracked Space source & template files |
 | **PDF** | `create_pdf` | — | ✅ | Print Office, Markdown, or HTML documents to PDF |
 | **PDF** | `pdf_read` | — | ✅ | Extract page-by-page PDF text layer and metadata via PDFium |
 | **PDF** | `pdf_compress` | — | ✅ | Compress PDF images and streams to a target MB or quality level |
@@ -132,6 +135,7 @@ Install the optional local **NidoOffice** CLI/desktop engine for macOS, Windows,
 ## MCP Resources & Prompts
 
 ### Resources
+- `ui://nidooffice/preview.html` (`text/html;profile=mcp-app`) — Offline self-contained SEP-1865 MCP App preview card rendered inline by MCP Apps hosts (shows document/Space badges, clickable SHA-256 revision pill, metrics, PNG previews, and structured tables with zero CDN calls)
 - `nidooffice://guide/docs` — Word (`docs_apply`) op reference & restricted HTML rules
 - `nidooffice://guide/sheets` — Excel (`sheet_apply`) cell patches & workbook DSL reference
 - `nidooffice://guide/slides` — PowerPoint (`slides_apply`) op groups & target syntax
@@ -149,6 +153,8 @@ Install the optional local **NidoOffice** CLI/desktop engine for macOS, Windows,
 
 - **Local-First by Default:** All built-in standalone tools and local document CLI operations run entirely on-device without accounts or cloud uploads. Only the opt-in `search`, `image`, and `media` tools carry `openWorldHint: true`.
 - **Filesystem Allowlist (`NIDOOFFICE_ALLOWED_ROOTS`):** Set a path-delimited list of allowed directories (e.g. `NIDOOFFICE_ALLOWED_ROOTS=/workspace`) to confine every file read/write with symlink-aware canonical path verification.
+- **`.nido/` Space Write-Boundary Guard (`@nido/space`):** Writes targeting `source`, `archive`, `.nido/*`, or locked `template` paths inside an initialized `.nido/` Space are refused in code with `error: "space_write_protected"` (set `NIDOOFFICE_ALLOW_TEMPLATE_WRITE=1` only when explicitly editing a template).
+- **Optimistic Concurrency (`revision` / `expected_revision`):** Read tools return a 16-hex SHA-256 `detail.revision`. Pass `expected_revision` on `docs_apply`, `sheet_apply`, `slides_apply`, `slides_replace`, or `pdf_compress` to abort with `error: "revision_conflict"` if the file changed on disk since it was read.
 - **HTTP Hardening:** Non-loopback `--http` binds refuse to start without `--token <secret>` (verified with constant-time comparison). Server-side URL downloads enforce DNS + IP blocklists against loopback, private RFC1918, link-local, and cloud metadata endpoints.
 
 ---
@@ -161,18 +167,20 @@ npm run build       # Compile src/ -> dist/
 npm test            # Run MCP protocol, standalone engine, security & HTTP test suite
 ```
 
-## Agent Skill
+## Agent Skill & `AGENTS.md`
 
-A reusable Agent Skill is bundled at [`skills/nidooffice/SKILL.md`](skills/nidooffice/SKILL.md) for AI coding agents.
+- Machine-readable agent operating guide: [`AGENTS.md`](AGENTS.md)
+- Reusable Agent Skill: [`skills/nidooffice/SKILL.md`](skills/nidooffice/SKILL.md)
 
 ## Links
 
 - **Documentation:** https://office.nido-holdings.com/ai-mcp
+- **Local Space Specification (`@nido/space`):** https://github.com/stevedat/nido-space
 - **Optional NidoOffice Desktop/CLI Releases:** https://github.com/stevedat/nidooffice-releases
 - **Issues:** https://github.com/stevedat/nidooffice-mcp/issues
 
 ## Glama MCP Directory
 
-Browse all 33 tool schemas, check quality scores, or test online with [MCP Inspector](https://glama.ai/mcp/inspector) via our [Glama MCP listing](https://glama.ai/mcp/servers/stevedat/nidooffice-mcp):
+Browse all 35 tool schemas, check quality scores, or test online with [MCP Inspector](https://glama.ai/mcp/inspector) via our [Glama MCP listing](https://glama.ai/mcp/servers/stevedat/nidooffice-mcp):
 
 [![NidoOffice MCP server](https://glama.ai/mcp/servers/stevedat/nidooffice-mcp/badges/card.svg)](https://glama.ai/mcp/servers/stevedat/nidooffice-mcp)

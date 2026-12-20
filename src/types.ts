@@ -1,7 +1,7 @@
 import type { FileStore } from './transport/file-store.js'
 
 export const SERVER_NAME = 'nidooffice-mcp'
-export const SERVER_VERSION = '1.0.0'
+export const SERVER_VERSION = '1.1.0'
 
 export type TransportMode = 'stdio' | 'http'
 

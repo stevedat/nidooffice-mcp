@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { attachHttpOutputs } from '../transport/remote.js'
+import { buildPreviewStructuredContent, PREVIEW_UI_TOOLS } from '../ui/preview-app.js'
 import type { ExecutionContext, JsonOk, ToolOutcome } from '../types.js'
 
 const MAX_ATTACHED_IMAGES = 12
@@ -14,7 +15,13 @@ interface ImageBlock {
 
 export function formatToolResult(
   outcome: ToolOutcome,
-  opts: { images?: boolean; plainText?: boolean; ctx: ExecutionContext },
+  opts: {
+    toolName?: string
+    filePath?: string
+    images?: boolean
+    plainText?: boolean
+    ctx: ExecutionContext
+  },
 ): CallToolResult {
   if (outcome.error) {
     return {
@@ -38,8 +45,10 @@ export function formatToolResult(
 
   content.push(...remoteBlocks)
 
+  let collectedImages: ImageBlock[] | undefined
   if (opts.images) {
     const { images, omitted } = collectPreviewImages(ok)
+    collectedImages = images
     content.push(...images)
     if (omitted > 0) {
       content.push({
@@ -49,7 +58,20 @@ export function formatToolResult(
     }
   }
 
-  return { content }
+  const structuredContent =
+    opts.toolName && PREVIEW_UI_TOOLS.has(opts.toolName)
+      ? buildPreviewStructuredContent({
+          toolName: opts.toolName,
+          filePath: opts.filePath,
+          revision: typeof ok.detail?.revision === 'string' ? ok.detail.revision : null,
+          spaceRole: typeof ok.detail?.space_role === 'string' ? ok.detail.space_role : null,
+          ok,
+          images: collectedImages,
+          canOpenDesktop: opts.ctx.mode === 'stdio',
+        })
+      : undefined
+
+  return structuredContent ? { content, structuredContent } : { content }
 }
 
 function formatPartialHeader(ok: JsonOk): string {

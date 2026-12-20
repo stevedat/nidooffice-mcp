@@ -1,13 +1,35 @@
+import { createHash } from 'node:crypto'
 import { lookup } from 'node:dns/promises'
-import { existsSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { BlockList, isIP } from 'node:net'
-import { delimiter, dirname, isAbsolute, normalize, relative, resolve } from 'node:path'
+import { delimiter, dirname, isAbsolute, normalize, parse, relative, resolve } from 'node:path'
+import { evaluateSpaceWriteBoundary } from '@nido/space'
 
 export class PathBoundaryError extends Error {
   readonly code = 'path_outside_allowed_roots'
   constructor(message: string) {
     super(message)
     this.name = 'PathBoundaryError'
+  }
+}
+
+export class SpaceWriteProtectedError extends Error {
+  readonly code = 'space_write_protected'
+  readonly detail: Record<string, unknown>
+  constructor(message: string, detail: Record<string, unknown>) {
+    super(message)
+    this.name = 'SpaceWriteProtectedError'
+    this.detail = detail
+  }
+}
+
+export class RevisionConflictError extends Error {
+  readonly code = 'revision_conflict'
+  readonly detail: Record<string, unknown>
+  constructor(message: string, detail: Record<string, unknown>) {
+    super(message)
+    this.name = 'RevisionConflictError'
+    this.detail = detail
   }
 }
 
@@ -74,20 +96,101 @@ export function assertPathAllowed(
 ): string {
   const resolved = isAbsolute(rawPath) ? normalize(rawPath) : resolve(cwd, rawPath)
   const roots = parseAllowedRoots(env)
-  if (!roots) return resolved
-
   const canonicalTarget = canonicalPath(resolved)
-  const inside = roots.some((root) => {
-    const rel = relative(root, canonicalTarget)
-    return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
-  })
+  if (roots) {
+    const inside = roots.some((root) => {
+      const rel = relative(root, canonicalTarget)
+      return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
+    })
 
-  if (!inside) {
-    throw new PathBoundaryError(
-      `Refused to ${access} "${resolved}": path is outside allowed roots (${roots.join(delimiter)})`,
+    if (!inside) {
+      throw new PathBoundaryError(
+        `Refused to ${access} "${resolved}": path is outside allowed roots (${roots.join(delimiter)})`,
+      )
+    }
+  }
+
+  if (access === 'write') {
+    const spaceRoots = roots ?? [parse(canonicalTarget).root]
+    const decision = evaluateSpaceWriteBoundary(resolved, spaceRoots, {
+      requireApprovedRoot: false,
+      allowTemplates: env.NIDOOFFICE_ALLOW_TEMPLATE_WRITE === '1',
+    })
+    if (!decision.allowed) {
+      throw new SpaceWriteProtectedError(
+        `Refused to write protected Nido Space path (${decision.reason ?? 'protected'}): ${decision.relPath ?? resolved}`,
+        {
+          space_root: decision.spaceFolderPath,
+          rel_path: decision.relPath,
+          role: decision.role,
+          space_reason: decision.reason,
+        },
+      )
+    }
+  }
+
+  return resolved
+}
+
+/**
+ * Resolve the effective `.nido/` Local Space role (`source` | `template` | `output` | `archive`)
+ * for a file path, or null when the file is outside any initialized Space.
+ */
+export function detectSpaceRole(
+  rawPath: string,
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+): string | null {
+  try {
+    const resolved = isAbsolute(rawPath) ? normalize(rawPath) : resolve(cwd, rawPath)
+    const roots = parseAllowedRoots(env)
+    const spaceRoots = roots ?? [parse(canonicalPath(resolved)).root]
+    const decision = evaluateSpaceWriteBoundary(resolved, spaceRoots, {
+      requireApprovedRoot: false,
+      allowTemplates: false,
+    })
+    if (!decision.spaceFolderPath) return null
+    return decision.role ?? (decision.reason === 'nido-metadata-protected' ? 'metadata' : null)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Compute a deterministic 16-hex-char SHA-256 content revision for an existing regular file.
+ */
+export function computeFileRevision(absPath: string): string | null {
+  try {
+    if (!existsSync(absPath) || !statSync(absPath).isFile()) return null
+    return createHash('sha256').update(readFileSync(absPath)).digest('hex').slice(0, 16)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Optimistic concurrency guard: verifies an existing file still matches `expectedRevision`
+ * before any mutating operation touches disk.
+ */
+export function assertExpectedRevision(
+  absPath: string,
+  expectedRevision: string | undefined,
+): void {
+  if (expectedRevision === undefined || expectedRevision.trim() === '') return
+  const expected = expectedRevision.trim().toLowerCase()
+  const actual = computeFileRevision(absPath)
+  if (!actual) {
+    throw new RevisionConflictError(
+      `Cannot verify expected_revision: file not found at ${absPath}`,
+      { expected_revision: expected, actual_revision: null },
     )
   }
-  return resolved
+  if (actual !== expected) {
+    throw new RevisionConflictError(
+      `Revision conflict on ${absPath}: file changed since revision ${expected} (current: ${actual})`,
+      { expected_revision: expected, actual_revision: actual },
+    )
+  }
 }
 
 /**
