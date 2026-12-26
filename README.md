@@ -8,7 +8,7 @@
 
 Open-source (**MIT**) TypeScript **Model Context Protocol (MCP) server** for local-first Office document automation across **`.docx`, `.xlsx`, `.pptx`, `.pdf`, `.md`, `.html`, and `.csv`**.
 
-Built directly on `@modelcontextprotocol/sdk`, `@nido/space`, `zod`, and `jszip`, this repository contains the complete MCP server implementation: **37 tools** (35 in HTTP mode), **6 MCP resources** (5 `nidooffice://guide/*` guides + 1 offline SEP-1865 MCP App preview at `ui://nidooffice/preview.html`), **3 workflow prompts**, **offline OOXML anonymizer (`scrub`)**, **SHA-256 optimistic concurrency (`revision` / `expected_revision`)**, **`.nido/` Local Space write-boundary enforcement**, **stdio** and **Streamable HTTP** transports, per-session file transfer endpoints, path-boundary sandboxing, and SSRF protection.
+Built directly on `@modelcontextprotocol/sdk`, `@nido/space`, `zod`, and `jszip`, this repository contains the complete MCP server implementation: **41 tools** (39 in HTTP mode), **11 MCP resources** (5 `nidooffice://guide/*` guides + 5 `nidooffice://schema/*` JSON Schema resources + 1 offline SEP-1865 MCP App preview at `ui://nidooffice/preview.html`), **3 workflow prompts**, **self-describing JSON Schema introspection (`schema`)**, **offline OOXML anonymizer (`scrub`)**, **SHA-256 optimistic concurrency (`revision` / `expected_revision`)**, **`.nido/` Local Space write-boundary enforcement**, **stdio** and **Streamable HTTP** transports, per-session file transfer endpoints, path-boundary sandboxing, and SSRF protection.
 
 ---
 
@@ -18,8 +18,8 @@ All MCP protocol handling, schema validation, staged deck orchestration, and sec
 
 | Engine Mode | How It Works | Included Capabilities |
 | :--- | :--- | :--- |
-| **Built-in Standalone Engine** *(Zero external dependencies — works in pure Node.js & Docker)* | Pure TypeScript OOXML/ZIP & text engine (`src/engine/standalone.ts`, `src/engine/ooxml.ts`, `src/engine/scrub.ts`) + `@nido/space`. | **24 tools out of the box:** `info`, `create_docx`, `docs_read`, `docs_check`, `create_xlsx`, `sheet_read`, `sheet_check`, `create_pptx`, `slides_read`, `slides_audit`, `slides_check`, `slides_replace`, `deck_start`, `deck_page`, `deck_build`, `deck_replace`, `merge`, `scrub`, `convert` (CSV/XLSX/DOCX/PPTX/MD/HTML), `space_inspect`, `space_lineage`, `space_checklist`, `guide`, `capabilities`, plus all 5 `nidooffice://guide/*` resources, the offline `ui://nidooffice/preview.html` MCP App, and 3 prompts. |
-| **Optional Local NidoOffice CLI Engine** *(Automatic when installed)* | Auto-discovers the local `nidooffice` CLI (`NIDOOFFICE_CLI`, `~/.nidooffice/launcher`, OS install paths, or `PATH`) and invokes individual document commands (`nidooffice <cmd> --json`). | Unlocks all **37 tools** with full native fidelity: byte-preserving OOXML round-trip edit batches (`docs_apply`, `sheet_apply`, `slides_apply`), Rust spreadsheet formula engine, PDFium extraction & compression (`pdf_read`, `pdf_compress`), Chromium visual PNG rendering & PDF printing (`render`, `slides_render`, `create_pdf`), legacy format conversion, desktop editor bridge (`open`, `selection`), and opt-in cloud helpers (`search`, `image`, `media`). |
+| **Built-in Standalone Engine** *(Zero external dependencies — works in pure Node.js & Docker)* | Pure TypeScript OOXML/ZIP & text engine (`src/engine/standalone.ts`, `src/engine/ooxml.ts`, `src/engine/scrub.ts`, `src/engine/schema.ts`) + `@nido/space`. | **25 tools out of the box:** `info`, `create_docx`, `docs_read`, `docs_check`, `create_xlsx`, `sheet_read`, `sheet_check`, `create_pptx`, `slides_read`, `slides_audit`, `slides_check`, `slides_replace`, `deck_start`, `deck_page`, `deck_build`, `deck_replace`, `merge`, `scrub`, `convert` (CSV/XLSX/DOCX/PPTX/MD/HTML), `space_inspect`, `space_lineage`, `space_checklist`, `guide`, `schema`, `capabilities`, plus all 5 `nidooffice://guide/*` guides, 5 `nidooffice://schema/*` JSON Schema resources, the offline `ui://nidooffice/preview.html` MCP App, and 3 prompts. |
+| **Optional Local NidoOffice CLI Engine** *(Automatic when installed)* | Auto-discovers the local `nidooffice` CLI (`NIDOOFFICE_CLI`, `~/.nidooffice/launcher`, OS install paths, or `PATH`) and invokes individual document commands (`nidooffice <cmd> --json`). | Unlocks all **41 tools** with full native fidelity: byte-preserving OOXML round-trip edit batches (`docs_apply`, `docs_compare`, `sheet_apply`, `slides_apply`), Rust spreadsheet formula engine (`sheet_recalc`, `sheet_links`), PDFium extraction & compression (`pdf_read`, `pdf_compress`), Chromium visual PNG rendering & PDF printing (`render`, `slides_render`, `create_pdf`), legacy format conversion (including RTF-backed `.doc`), desktop editor bridge (`open`, `selection`), and opt-in cloud helpers (`search`, `image`, `media`). |
 
 Control engine selection at any time with `--engine auto` (default), `--engine standalone`, or `--engine cli` (or `NIDOOFFICE_ENGINE`).
 
@@ -90,7 +90,7 @@ Install the optional local **NidoOffice** CLI/desktop engine for macOS, Windows,
 
 ---
 
-## MCP Tools (37)
+## MCP Tools (41)
 
 | Domain | Tool | Standalone | With NidoOffice CLI | Description |
 | :--- | :--- | :---: | :---: | :--- |
@@ -99,18 +99,22 @@ Install the optional local **NidoOffice** CLI/desktop engine for macOS, Windows,
 | **General** | `merge` | ✅ | ✅ | Fill `{{key}}` placeholders in `.docx`, `.pptx`, or `.xlsx` templates |
 | **General** | `scrub` | ✅ | ✅ | Anonymize text, non-formula numbers, and personal metadata offline while preserving XML layout and diacritic height classes |
 | **General** | `guide` | ✅ | ✅ | Structured editing op references and deck design/spec guides |
+| **General** | `schema` | ✅ | ✅ | Self-describing compact JSON Schema introspection across op catalogs and MCP tools (`docs`, `sheets`, `slides`, `pdf`, `space`, `mcp`) |
 | **General** | `capabilities` | ✅ | ✅ | Runtime engine status, standalone tools, and CLI/provider detection |
 | **General** | `render` | — | ✅ | Render pages of any document to PNG and attach preview images |
 | **Word** | `create_docx` | ✅ | ✅ | Build `.docx` from Markdown, HTML, or `.md`/`.html` files |
 | **Word** | `docs_read` | ✅ | ✅ | Inspect 0-based blocks (headings, paragraphs, lists, tables, comments, properties) |
 | **Word** | `docs_check` | ✅ | ✅ | Audit empty headings, missing images, stale TOCs, and broken references |
 | **Word** | `docs_apply` | — | ✅ | Atomic structured edit ops with optional tracked changes and `dry_run` |
+| **Word** | `docs_compare` | — | ✅ | Compare two `.docx` files and write a redline `.docx` with tracked insertions and deletions |
 | **Excel** | `create_xlsx` | ✅ | ✅ | Build `.xlsx` from 2-D arrays, multi-sheet objects, `.csv`, or `.json` |
-| **Excel** | `sheet_read` | ✅ | ✅ | Read cells, formulas, ranges, sheet stats, and filtered cell kinds |
+| **Excel** | `sheet_read` | ✅ | ✅ | Read cells, formulas, ranges, sheet stats, cell notes/threaded comments, and filtered cell kinds |
 | **Excel** | `sheet_check` | ✅ | ✅ | Audit formula errors (`#REF!`, `#DIV/0!`, `#NAME?`, etc.) and broken references |
 | **Excel** | `sheet_apply` | — | ✅ | Patch cells or run workbook DSL ops (charts, styles, filters, tables) |
+| **Excel** | `sheet_recalc` | — | ✅ | Recalculate every formula with the local engine and write updated cached `<v>` values |
+| **Excel** | `sheet_links` | — | ✅ | Inspect, refresh (`update`), or break (`break`) external `[n]` workbook links |
 | **PowerPoint** | `create_pptx` | ✅ *(spec/dir)* | ✅ *(+ops/render)* | Build `.pptx` from deck spec JSON, spec directory, or slide ops |
-| **PowerPoint** | `slides_read` | ✅ | ✅ | Inspect slides (`s_n`), elements (`e_*`), text, notes, and EMU/px/pt geometry |
+| **PowerPoint** | `slides_read` | ✅ | ✅ | Inspect slides (`s_n`), elements (`e_*`), text, notes, review comments, and EMU/px/pt geometry |
 | **PowerPoint** | `slides_audit` | ✅ | ✅ | Geometry audit for out-of-bounds elements, overlaps, and layout defects |
 | **PowerPoint** | `slides_check` | ✅ | ✅ | Validate `outline.json` and one-page specs against `style.md` hex palette |
 | **PowerPoint** | `slides_replace` | ✅ | ✅ | Rebuild a single 0-based slide from a page spec while preserving other slides |
@@ -143,6 +147,7 @@ Install the optional local **NidoOffice** CLI/desktop engine for macOS, Windows,
 - `nidooffice://guide/slides` — PowerPoint (`slides_apply`) op groups & target syntax
 - `nidooffice://guide/slides/design` — Staged presentation design workflow
 - `nidooffice://guide/slides/spec` — JSON schema for `outline.json` and `pages/NN.json`
+- `nidooffice://schema/docs` / `…/sheets` / `…/slides` / `…/pdf` / `…/space` (`application/json`) — Compact, client-safe JSON Schemas with deterministic SHA-256 fingerprints
 
 ### Prompts
 - `create-presentation` — End-to-end staged presentation creation & audit workflow
@@ -183,6 +188,6 @@ npm test            # Run MCP protocol, standalone engine, security & HTTP test 
 
 ## Glama MCP Directory
 
-Browse all 37 tool schemas, check quality scores, or test online with [MCP Inspector](https://glama.ai/mcp/inspector) via our [Glama MCP listing](https://glama.ai/mcp/servers/stevedat/nidooffice-mcp):
+Browse all 41 tool schemas, check quality scores, or test online with [MCP Inspector](https://glama.ai/mcp/inspector) via our [Glama MCP listing](https://glama.ai/mcp/servers/stevedat/nidooffice-mcp):
 
 [![NidoOffice MCP server](https://glama.ai/mcp/servers/stevedat/nidooffice-mcp/badges/card.svg)](https://glama.ai/mcp/servers/stevedat/nidooffice-mcp)

@@ -330,6 +330,31 @@ export const CATALOG_TOOLS: readonly CatalogToolDef[] = [
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
+    name: 'docs_compare',
+    command: 'docs',
+    verb: 'compare',
+    description:
+      'Compare two Word (.docx) documents (original vs revised) and write a redline .docx with tracked insertions and deletions.',
+    positionals: [
+      { key: 'original', description: 'path of the baseline .docx document', isPath: 'read' },
+      { key: 'revised', description: 'path of the revised .docx document', isPath: 'read' },
+    ],
+    options: [
+      { key: 'out', kind: 'string', description: 'output path for the redline .docx (required)', required: true, isPath: 'write' },
+      { key: 'author', kind: 'string', description: 'author name recorded on tracked changes' },
+      { key: 'date', kind: 'string', description: 'ISO timestamp recorded on tracked changes' },
+      {
+        key: 'granularity',
+        kind: 'string',
+        choices: ['word', 'char'],
+        description: 'diff granularity for changed paragraphs: word (default) or char',
+      },
+      { key: 'ignore', kind: 'string', description: 'comma-separated differences to ignore (formatting, case, whitespace)' },
+      { key: 'force', kind: 'boolean', description: 'overwrite an existing output file' },
+    ],
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
     name: 'merge',
     command: 'merge',
     description:
@@ -430,6 +455,7 @@ export const CATALOG_TOOLS: readonly CatalogToolDef[] = [
       },
       { key: 'stats', kind: 'boolean', description: 'return sheet counts, used range, and sheet list only' },
       { key: 'formats', kind: 'boolean', description: 'include cell formatting, column widths, and row heights' },
+      { key: 'notes', kind: 'boolean', description: 'list cell notes and threaded comments (sheet, A1 address, author, text)' },
     ],
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
@@ -470,16 +496,45 @@ export const CATALOG_TOOLS: readonly CatalogToolDef[] = [
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
+    name: 'sheet_recalc',
+    command: 'sheet',
+    verb: 'recalc',
+    description:
+      'Recalculate every formula in an Excel (.xlsx) workbook using the local engine and write updated cached <v> values without altering formula text.',
+    positionals: [{ key: 'file', description: 'path of the .xlsx workbook', isPath: 'write' }],
+    options: [
+      { key: 'out', kind: 'string', description: 'write to a new output path instead of editing in place', isPath: 'write' },
+      { key: 'force', kind: 'boolean', description: 'overwrite existing output or write while file is open' },
+    ],
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'sheet_links',
+    command: 'sheet',
+    verb: 'links',
+    description:
+      'Inspect, refresh (update=true), or break (break="1,2") external [n] workbook links in an Excel (.xlsx) workbook; read-only when neither update nor break is set.',
+    positionals: [{ key: 'file', description: 'path of the .xlsx workbook', isPath: 'read' }],
+    options: [
+      { key: 'update', kind: 'boolean', description: 're-read reachable external workbooks and update cached formula values' },
+      { key: 'break', kind: 'string', description: 'comma-separated 1-based link indices to replace with cached literals' },
+      { key: 'out', kind: 'string', description: 'write to a new output path instead of editing in place', isPath: 'write' },
+      { key: 'force', kind: 'boolean', description: 'overwrite existing output or write while file is open' },
+    ],
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+  },
+  {
     name: 'slides_read',
     command: 'slides',
     verb: 'read',
     description:
-      'Inspect a PowerPoint (.pptx) deck: slides (s_0..), elements (e_*) with text previews and box geometry, optional full text, speaker notes, and master layouts.',
+      'Inspect a PowerPoint (.pptx) deck: slides (s_0..), elements (e_*) with text previews and box geometry, optional full text, speaker notes, review comments, and master layouts.',
     positionals: [{ key: 'file', description: 'path of the .pptx presentation', isPath: 'read' }],
     options: [
       { key: 'slide', kind: 'integer', description: 'only read this 0-based slide index' },
       { key: 'full', kind: 'boolean', description: 'return full text, tables, and speaker notes' },
       { key: 'layouts', kind: 'boolean', description: 'include slide master layout metadata' },
+      { key: 'comments', kind: 'boolean', description: 'include slide review comments (slide, slideId, authorId, idx, author, date, text)' },
       { key: 'max_chars', option: 'max-chars', kind: 'integer', description: 'maximum preview characters per text box (default 300)' },
       {
         key: 'units',
@@ -621,6 +676,28 @@ export const CATALOG_TOOLS: readonly CatalogToolDef[] = [
     ],
     options: [
       { key: 'index', kind: 'boolean', description: 'return compact op index listing only' },
+    ],
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'schema',
+    command: 'schema',
+    description:
+      'Return machine-readable JSON Schemas and SHA-256 fingerprints across op catalogs and MCP tools (docs, sheets, slides, pdf, space, mcp), compacted without $ref/const/type[]. Also available as nidooffice://schema/* resources.',
+    positionals: [
+      {
+        key: 'domain',
+        description: 'optional domain: docs | sheets | slides | pdf | space | mcp',
+        optional: true,
+      },
+      {
+        key: 'item',
+        description: 'optional op or tool name within the selected domain',
+        optional: true,
+      },
+    ],
+    options: [
+      { key: 'fingerprint', kind: 'boolean', description: 'return schema fingerprint(s) only' },
     ],
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },

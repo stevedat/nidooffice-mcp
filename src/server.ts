@@ -8,6 +8,7 @@ import {
   dispatchTool,
   disposeExecutionContext,
 } from './engine/dispatcher.js'
+import { buildStandaloneSchemaOutcome, SCHEMA_RESOURCE_DOMAINS } from './engine/schema.js'
 import { GUIDE_RESOURCES } from './guides/embedded.js'
 import {
   buildZodShape,
@@ -40,6 +41,7 @@ import {
 const MUTATING_REVISION_TOOLS = new Set([
   'docs_apply',
   'sheet_apply',
+  'sheet_recalc',
   'slides_apply',
   'slides_replace',
   'pdf_compress',
@@ -116,9 +118,10 @@ async function executeCatalogTool(
 }
 
 /**
- * Instantiates the complete NidoOffice MCP server with all 37 tools
- * (35 in HTTP mode), 5 guide resources, 1 offline MCP App preview resource
- * (`ui://nidooffice/preview.html`), and 3 workflow prompts.
+ * Instantiates the complete NidoOffice MCP server with all 41 tools
+ * (39 in HTTP mode), 11 resources (5 guide resources, 5 JSON Schema resources,
+ * and 1 offline MCP App preview at `ui://nidooffice/preview.html`), and
+ * 3 workflow prompts.
  */
 export function createNidoOfficeMcpServer(ctx: ExecutionContext): McpServer {
   const server = new McpServer(
@@ -233,6 +236,27 @@ export function createNidoOfficeMcpServer(ctx: ExecutionContext): McpServer {
         const text = outcome.ok ? outcome.ok.summary : resource.content
         return {
           contents: [{ uri: uri.href, mimeType: 'text/markdown', text }],
+        }
+      },
+    )
+  }
+
+  for (const domain of SCHEMA_RESOURCE_DOMAINS) {
+    server.registerResource(
+      `${domain} JSON Schema`,
+      `nidooffice://schema/${domain}`,
+      {
+        description: `Machine-readable compact JSON Schema for ${domain} ops and MCP tools`,
+        mimeType: 'application/json',
+      },
+      async (uri) => {
+        const outcome = await dispatchSubcommand('schema', { domain }, ['schema', domain], ctx)
+        const resolved = outcome.ok ? outcome : buildStandaloneSchemaOutcome({ domain }, ctx)
+        const text = resolved.ok
+          ? JSON.stringify(resolved.ok.detail ?? {}, null, 2)
+          : JSON.stringify({ error: resolved.error.message })
+        return {
+          contents: [{ uri: uri.href, mimeType: 'application/json', text }],
         }
       },
     )

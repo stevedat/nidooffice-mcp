@@ -9,6 +9,7 @@ import {
   type ToolOutcome,
 } from '../types.js'
 import { locateNidoOfficeCli } from './locator.js'
+import { buildStandaloneSchemaOutcome } from './schema.js'
 import { scrubOoxmlBuffer, type ScrubFormat } from './scrub.js'
 import {
   buildDocxBuffer,
@@ -31,6 +32,7 @@ import {
 export const STANDALONE_SUPPORTED_TOOLS = new Set([
   'capabilities',
   'guide',
+  'schema',
   'info',
   'docs_read',
   'docs_check',
@@ -125,6 +127,8 @@ export async function executeStandaloneTool(
         return handleCapabilities(ctx)
       case 'guide':
         return handleGuide(args)
+      case 'schema':
+        return buildStandaloneSchemaOutcome(args, ctx)
       case 'info':
         return await handleInfo(args, ctx)
       case 'docs_read':

@@ -17,10 +17,10 @@ npm run build
 node dist/cli.js --help
 ```
 
-## Capabilities (`v1.2.0`)
-- **37 MCP tools** in stdio mode (**35** in Streamable HTTP mode; `open` and `selection` are stdio-only).
-- **24 tools work standalone in pure Node.js (`--engine standalone`)** without the desktop app (including offline OOXML anonymizer `scrub` and read-only Space tools `space_inspect`, `space_lineage`, `space_checklist`); installing NidoOffice Desktop/CLI unlocks all 37 tools (byte-preserving OOXML edits, PDFium, Chromium visual PNG rendering, Rust formula engine).
-- **6 MCP resources:** 5 editing guides (`nidooffice://guide/*`) + 1 offline SEP-1865 MCP App interactive preview (`ui://nidooffice/preview.html`, `text/html;profile=mcp-app`).
+## Capabilities (`v1.3.0`)
+- **41 MCP tools** in stdio mode (**39** in Streamable HTTP mode; `open` and `selection` are stdio-only).
+- **25 tools work standalone in pure Node.js (`--engine standalone`)** without the desktop app (including `schema`, offline OOXML anonymizer `scrub`, and read-only Space tools `space_inspect`, `space_lineage`, `space_checklist`); installing NidoOffice Desktop/CLI unlocks all 41 tools (byte-preserving OOXML edits, `docs_compare`, `sheet_recalc`, `sheet_links`, PDFium, Chromium visual PNG rendering, Rust formula engine).
+- **11 MCP resources:** 5 editing guides (`nidooffice://guide/*`), 5 compact JSON Schema resources (`nidooffice://schema/*`), and 1 offline SEP-1865 MCP App interactive preview (`ui://nidooffice/preview.html`, `text/html;profile=mcp-app`).
 - **3 workflow prompts:** `create-presentation`, `audit-document`, `fill-template`.
 
 ## Mandatory Agent Safety Rules

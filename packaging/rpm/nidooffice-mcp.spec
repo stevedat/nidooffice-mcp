@@ -2,9 +2,9 @@
 %global __requires_exclude_from ^%{_datadir}/%{name}/node_modules/.*$
 
 Name:           nidooffice-mcp
-Version:        1.2.0
+Version:        1.3.0
 Release:        1%{?dist}
-Summary:        Local-first MCP server (37 tools) for DOCX, XLSX, PPTX, PDF, Markdown & CSV
+Summary:        Local-first MCP server (41 tools) for DOCX, XLSX, PPTX, PDF, Markdown & CSV
 
 # Upstream package is MIT; bundled pure-JS runtime dependencies in node_modules
 # (@modelcontextprotocol/sdk, jszip, zod and transitive deps) are all Fedora-allowed
@@ -22,9 +22,9 @@ Open-source (MIT) TypeScript Model Context Protocol (MCP) server for local-first
 Office document automation across .docx, .xlsx, .pptx, .pdf, .md, .html, and
 .csv files.
 
-Includes 37 tools (35 HTTP), 6 resources (5 nidooffice://guide/* guides plus
-offline SEP-1865 preview app ui://nidooffice/preview.html), 3 workflow prompts,
-stdio and Streamable HTTP transports, @nido/space write-boundary protection,
+Includes 41 tools (39 HTTP), 11 resources (5 nidooffice://guide/* guides,
+5 nidooffice://schema/* JSON Schemas, plus offline SEP-1865 preview app
+ui://nidooffice/preview.html), 3 workflow prompts, stdio and Streamable HTTP transports, @nido/space write-boundary protection,
 SHA-256 optimistic revision locks, offline OOXML scrubbing, and a built-in
 pure-TypeScript OOXML engine that runs standalone with optional local NidoOffice
 CLI acceleration.
@@ -68,8 +68,8 @@ p.stdout.on("data", (d) => {
       p.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }) + "\n");
     } else if (msg.id === 2) {
       const count = msg.result?.tools?.length ?? 0;
-      if (count !== 37) {
-        console.error(`Expected 37 tools, got ${count}`);
+      if (count !== 41) {
+        console.error(`Expected 41 tools, got ${count}`);
         process.exit(1);
       }
       console.log(`MCP smoke test OK: ${count} tools`);
@@ -92,6 +92,11 @@ setTimeout(() => { console.error("MCP smoke test timeout"); p.kill(); process.ex
 %{_datadir}/%{name}/
 
 %changelog
+* Sat Dec 26 2026 Dat Tran <support@nido-holdings.com> - 1.3.0-1
+- Add schema, docs_compare, sheet_recalc, sheet_links tools (41 MCP tools, 25 standalone)
+- Add 5 nidooffice://schema/* JSON Schema resources, slides_read comments & sheet_read notes
+- Sync SKILL.md v2.76.0
+
 * Sun Dec 20 2026 Dat Tran <support@nido-holdings.com> - 1.2.0-1
 - Add space_checklist and offline OOXML scrub tools (37 MCP tools, 24 standalone)
 - Sync SKILL.md v2.75.0, SEP-1865 preview card, and @nido/space write boundaries

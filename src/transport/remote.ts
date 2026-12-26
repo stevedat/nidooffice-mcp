@@ -7,7 +7,7 @@ import { EXIT_CODES, type ExecutionContext, type JsonOk, type ToolOutcome } from
 import { downloadRemoteInput, isHttpUrl, mimeTypeForPath } from './file-store.js'
 
 const INLINE_BLOB_LIMIT_BYTES = 2 * 1024 * 1024
-const REMOTE_URL_KEYS = new Set(['file', 'from', 'outline'])
+const REMOTE_URL_KEYS = new Set(['file', 'from', 'outline', 'original', 'revised'])
 
 export async function materializeHttpInputs(
   tool: CatalogToolDef,
@@ -57,6 +57,10 @@ export function assignDefaultHttpOutput(
       ctx.scratchDir,
       `${tool.name === 'scrub' ? 'scrubbed' : 'merged'}-${suffix}${ext}`,
     )
+    return
+  }
+  if (tool.name === 'docs_compare') {
+    args.out = join(ctx.scratchDir, `redline-${suffix}.docx`)
   }
 }
 

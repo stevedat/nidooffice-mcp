@@ -37,17 +37,21 @@ describe('NidoOffice MCP Server protocol compliance', () => {
     }
   })
 
-  it('registers all 37 tools in stdio mode with accurate annotations', async () => {
+  it('registers all 41 tools in stdio mode with accurate annotations', async () => {
     const pair = await connectTestPair('stdio')
     activeClose = pair.close
 
     const { tools } = await pair.client.listTools()
-    expect(tools).toHaveLength(37)
+    expect(tools).toHaveLength(41)
 
     const names = new Set(tools.map((t) => t.name))
     expect(names.has('info')).toBe(true)
     expect(names.has('docs_read')).toBe(true)
+    expect(names.has('docs_compare')).toBe(true)
     expect(names.has('sheet_apply')).toBe(true)
+    expect(names.has('sheet_recalc')).toBe(true)
+    expect(names.has('sheet_links')).toBe(true)
+    expect(names.has('schema')).toBe(true)
     expect(names.has('deck_start')).toBe(true)
     expect(names.has('deck_replace')).toBe(true)
     expect(names.has('space_inspect')).toBe(true)
@@ -68,27 +72,31 @@ describe('NidoOffice MCP Server protocol compliance', () => {
     expect(docsApply?.annotations?.destructiveHint).toBe(true)
   })
 
-  it('omits localOnly GUI tools in http mode (35 tools)', async () => {
+  it('omits localOnly GUI tools in http mode (39 tools)', async () => {
     const pair = await connectTestPair('http')
     activeClose = pair.close
 
     const { tools } = await pair.client.listTools()
-    expect(tools).toHaveLength(35)
+    expect(tools).toHaveLength(39)
     const names = new Set(tools.map((t) => t.name))
     expect(names.has('open')).toBe(false)
     expect(names.has('selection')).toBe(false)
+    expect(names.has('schema')).toBe(true)
+    expect(names.has('docs_compare')).toBe(true)
+    expect(names.has('sheet_recalc')).toBe(true)
+    expect(names.has('sheet_links')).toBe(true)
     expect(names.has('space_inspect')).toBe(true)
     expect(names.has('space_lineage')).toBe(true)
     expect(names.has('space_checklist')).toBe(true)
     expect(names.has('scrub')).toBe(true)
   })
 
-  it('exposes all 5 nidooffice://guide/* resources plus ui://nidooffice/preview.html', async () => {
+  it('exposes all 11 resources (5 guides, 5 JSON schemas, plus ui://nidooffice/preview.html)', async () => {
     const pair = await connectTestPair('stdio')
     activeClose = pair.close
 
     const { resources } = await pair.client.listResources()
-    expect(resources).toHaveLength(6)
+    expect(resources).toHaveLength(11)
     const uris = resources.map((r) => r.uri)
     expect(uris).toContain('ui://nidooffice/preview.html')
     expect(uris).toContain('nidooffice://guide/docs')
@@ -96,10 +104,21 @@ describe('NidoOffice MCP Server protocol compliance', () => {
     expect(uris).toContain('nidooffice://guide/slides')
     expect(uris).toContain('nidooffice://guide/slides/design')
     expect(uris).toContain('nidooffice://guide/slides/spec')
+    expect(uris).toContain('nidooffice://schema/docs')
+    expect(uris).toContain('nidooffice://schema/sheets')
+    expect(uris).toContain('nidooffice://schema/slides')
+    expect(uris).toContain('nidooffice://schema/pdf')
+    expect(uris).toContain('nidooffice://schema/space')
 
     const read = await pair.client.readResource({ uri: 'nidooffice://guide/docs' })
     const first = read.contents[0]
     expect(first && 'text' in first ? first.text : '').toContain('docs_apply')
+
+    const schemaRead = await pair.client.readResource({ uri: 'nidooffice://schema/pdf' })
+    const schemaText = schemaRead.contents[0] && 'text' in schemaRead.contents[0] ? schemaRead.contents[0].text : ''
+    const pdfSchema = JSON.parse(schemaText) as { domain: string; tool_count: number }
+    expect(pdfSchema.domain).toBe('pdf')
+    expect(pdfSchema.tool_count).toBeGreaterThan(0)
   })
 
   it('exposes 3 workflow prompts and expands them', async () => {
@@ -140,5 +159,16 @@ describe('NidoOffice MCP Server protocol compliance', () => {
     expect(guideRes.isError).toBeFalsy()
     const guideText = guideRes.content[0]?.type === 'text' ? guideRes.content[0].text : ''
     expect(guideText).toContain('1280 x 720')
+
+    const schemaRes = await pair.client.callTool({
+      name: 'schema',
+      arguments: { domain: 'space', item: 'space_inspect' },
+    })
+    expect(schemaRes.isError).toBeFalsy()
+    const schemaText = schemaRes.content[0]?.type === 'text' ? schemaRes.content[0].text : ''
+    const schemaBody = JSON.parse(schemaText) as { status: string; detail: { tool: string; readOnly: boolean } }
+    expect(schemaBody.status).toBe('ok')
+    expect(schemaBody.detail.tool).toBe('space_inspect')
+    expect(schemaBody.detail.readOnly).toBe(true)
   })
 })
